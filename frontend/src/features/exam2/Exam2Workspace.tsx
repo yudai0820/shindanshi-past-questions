@@ -59,8 +59,8 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
         <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-2 px-4 pt-2 sm:px-6">
           <div className="flex items-center gap-1">
             <Link
-              href="/exam2"
-              aria-label="事例一覧に戻る"
+              href="/"
+              aria-label="トップに戻る"
               className="flex min-h-11 min-w-11 items-center justify-center text-foreground"
             >
               <span aria-hidden="true">←</span>
