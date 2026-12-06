@@ -54,11 +54,11 @@ docker compose run --rm migrate
 
 ### 1. Supabase
 
-1. 東京リージョンで **production** と **preview** の2プロジェクトを作成する
+1. 東京リージョンで **production** プロジェクトを作成する
 2. 各プロジェクトの「Connect」から次の接続文字列を控える
    - **Transaction pooler**（ポート 6543）：アプリ用 `DATABASE_URL`
    - **Session pooler**（ポート 5432）：マイグレーション用
-3. 初回は手元から両プロジェクトにマイグレーションを適用する
+3. 初回は手元から production にマイグレーションを適用する
 
 ```bash
 docker run --rm -v "$PWD/backend/db/migrations:/migrations" migrate/migrate \
@@ -71,7 +71,7 @@ docker run --rm -v "$PWD/backend/db/migrations:/migrations" migrate/migrate \
 2. Project Settings → **Framework Preset を「Services」** にする（`vercel.json` の `services` を使うため）
 3. Environment Variables に `DATABASE_URL` を設定する
    - Production：Supabase **production** の Transaction pooler
-   - Preview：Supabase **preview** の Transaction pooler
+   - Preview 環境は使わない（`vercel.json` で `main` 以外はデプロイしない）
 4. Functions のリージョンを **Tokyo（hnd1）** にする
 5. デプロイ後、`https://<本番URL>/api/health` が `{"status":"ok","database":"ok","subjects":7}` を返せば完了
 
@@ -86,15 +86,16 @@ docker run --rm -v "$PWD/backend/db/migrations:/migrations" migrate/migrate \
 - Claude GitHub App（https://github.com/apps/claude）をリポジトリにインストールする（手元の Claude Code で `/install-github-app` を実行してもよい）
 - ラベル `claude`（実装開始の合図）を作成する
 
-- Settings → Branches で `main` を保護し、CI（`backend` / `frontend`）の成功と、1件の Approve を必須にする
+- Settings → Branches で `main` を保護し、「PR 必須」「CI（`backend` / `frontend`）の成功必須」「管理者にも適用」にする。Approve は必須にしない
 - `PRODUCTION_URL` を設定すると、6時間ごとに本番のヘルスチェックが走り、Supabase 無料プランの自動停止を防ぎます
 
 ## 開発の流れ
 
 詳細は [docs/design.md の 10.2](docs/design.md) を参照。
 
-1. 要件をもとに、エージェントが Issue を起票し `claude` ラベルを付ける
+1. オーナーがチャットで要件を伝え、計画エージェント（claude.ai のチャット）が Issue を起票して `claude` ラベルを付ける
 2. 実装エージェント（GitHub Actions）が実装・テストして PR を作成
 3. レビューエージェントがレビューし、修正エージェントが必須の指摘を直す
-4. オーナーが Vercel のプレビューで受け入れ確認 → Approve・マージ（本番へ自動デプロイ）。直してほしい点は PR に `@claude` でコメント
-5. 日曜にデプロイ締め・タグ付け（`week-01` …）、月曜にメンター面談
+4. 必須指摘がなく CI が成功していれば、計画エージェントがマージし（本番へ自動デプロイ）、オーナーに完了を連絡する
+5. オーナーはマージ後の本番を見て、要望をチャットで伝える。計画エージェントがそれを Issue にして改善する
+6. 日曜にデプロイ締め・タグ付け（`week-01` …）、月曜にメンター面談
