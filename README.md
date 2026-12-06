@@ -1,32 +1,49 @@
 # 診断士 過去問トレーニング
 
-中小企業診断士 第1次試験の過去問を、科目・年度ごとに解いて復習できる Web アプリです。
+中小企業診断士試験の対策 Web アプリです。アプリ開発講座の卒業制作（提出期限 2027-01-24）。
 
-- 本番：（初回デプロイ後に記入）
-- 設計：[docs/design.md](docs/design.md)
-- API 仕様：[openapi.yaml](openapi.yaml)
+- **1次試験**：過去問を科目・年度ごとに解き、正誤と解説を確認する
+- **2次試験**：事例の設問に記述で解答し、AI（Claude API）が採点・講評する
+
+> このドキュメントは、構成や運用の変更に合わせて随時更新します（更新のルールは [CLAUDE.md](CLAUDE.md) の「ドキュメントの更新」）。
+
+## ドキュメント
+
+| ファイル | 内容 |
+|---|---|
+| [docs/design.md](docs/design.md) | 要件・アーキテクチャ・データ設計・開発プロセス |
+| [docs/ui.md](docs/ui.md) | 画面の見た目のルール（色・文字・余白・コンポーネント） |
+| [docs/mockups/](docs/mockups/) | 承認済みの画面モック |
+| [openapi.yaml](openapi.yaml) | API 仕様（正） |
+| [CLAUDE.md](CLAUDE.md) | エージェントが守る開発ルール |
+
+本番 URL は Vercel プロジェクトの Domains（GitHub の Variable `PRODUCTION_URL` と同じ）を参照してください。
 
 ## 技術構成
 
 | 役割 | 技術 |
 |---|---|
-| フロントエンド | Next.js 16 / TypeScript / Tailwind CSS |
-| バックエンド | Go 1.27（標準 net/http）/ pgx |
-| DB | Postgres（本番：Supabase） |
-| ホスティング | Vercel（Services でフロントとバックを1プロジェクトに） |
-| CI | GitHub Actions |
+| フロントエンド | Next.js 16（App Router）/ TypeScript / Tailwind CSS 4 / shadcn/ui / Noto Sans JP |
+| フロントのテスト | Vitest |
+| バックエンド | Go 1.27（標準 `net/http`）/ pgx v5 |
+| DB | Postgres（本番：Supabase、ローカル：Docker） |
+| マイグレーション | golang-migrate（本番は `main` へのマージ時に GitHub Actions で適用） |
+| ホスティング | Vercel（Services で、フロントとバックエンドを1プロジェクト・1ドメインで配信） |
+| AI 採点 | Claude API（バックエンドからのみ呼ぶ） |
+| CI・自動化 | GitHub Actions（テスト・lint・型チェック・ビルド、マイグレーション、死活監視、Claude Code による実装・レビュー） |
+
+```
+ブラウザ ──▶ Vercel ─┬─ /api/* ──▶ backend（Go）──▶ Supabase Postgres
+                      └─ それ以外 ─▶ frontend（Next.js）
+```
 
 ## ローカル開発
 
 前提：Docker、asdf（`golang` と `nodejs` プラグイン）
 
 ```bash
-asdf install                 # .tool-versions の Go / Node を入れる
-cp .env.example .env
-
-# 初回のみ：go.sum を生成する（依存のダウンロード）
-cd backend && go mod tidy && cd ..
-
+asdf install            # .tool-versions の Go / Node を入れる
+cp .env.example .env    # ローカル用のダミー値（本番の値は入れない）
 docker compose up --build
 ```
 
@@ -37,9 +54,15 @@ docker compose up --build
 
 ### テスト・静的解析
 
+CI と同じチェックです。PR を出す前に実行してください。
+
 ```bash
-cd backend && go vet ./... && go test ./...
-cd frontend && npm run lint && npm run typecheck && npm run build
+go -C backend vet ./...
+go -C backend test ./...
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend run test
+npm --prefix frontend run build
 ```
 
 ### マイグレーションの追加
@@ -50,52 +73,33 @@ docker run --rm -v "$PWD/backend/db/migrations:/migrations" migrate/migrate \
 docker compose run --rm migrate
 ```
 
-## デプロイ（初回セットアップ）
+- 後方互換で書く（列の削除・改名をしない）。`.down.sql` も書く
+- 新しいテーブルには、同じマイグレーションで RLS を有効にする（詳細は [CLAUDE.md](CLAUDE.md)）
 
-### 1. Supabase
+## 環境変数・Secret
 
-1. 東京リージョンで **production** プロジェクトを作成する
-2. 各プロジェクトの「Connect」から次の接続文字列を控える
-   - **Transaction pooler**（ポート 6543）：アプリ用 `DATABASE_URL`
-   - **Session pooler**（ポート 5432）：マイグレーション用
-3. 初回は手元から production にマイグレーションを適用する
+値はリポジトリに書きません。
 
-```bash
-docker run --rm -v "$PWD/backend/db/migrations:/migrations" migrate/migrate \
-  -path=/migrations -database="<Session pooler の接続文字列>" up
-```
-
-### 2. Vercel
-
-1. GitHub リポジトリをインポートする
-2. Project Settings → **Framework Preset を「Services」** にする（`vercel.json` の `services` を使うため）
-3. Environment Variables に `DATABASE_URL` を設定する
-   - Production：Supabase **production** の Transaction pooler
-   - Preview 環境は使わない（`vercel.json` で `main` 以外はデプロイしない）
-4. Functions のリージョンを **Tokyo（hnd1）** にする
-5. デプロイ後、`https://<本番URL>/api/health` が `{"status":"ok","database":"ok","subjects":7}` を返せば完了
-
-### 3. GitHub
-
-| 種類 | 名前 | 値 |
+| 名前 | 種類・設定場所 | 用途 |
 |---|---|---|
-| Secret | `MIGRATION_DATABASE_URL` | Supabase production の Session pooler |
-| Variable | `PRODUCTION_URL` | Vercel の本番 URL（末尾の `/` なし） |
-| Secret | `CLAUDE_CODE_OAUTH_TOKEN` | 手元で `claude setup-token` を実行して発行したトークン |
+| `DATABASE_URL` | Vercel の環境変数（Production） | backend から Supabase への接続（Transaction pooler、ポート 6543） |
+| `MIGRATION_DATABASE_URL` | GitHub の Secret | マイグレーション用の接続（Session pooler、ポート 5432） |
+| `CLAUDE_CODE_OAUTH_TOKEN` | GitHub の Secret | 実装・レビュー・修正エージェント（Claude Code GitHub Actions）の認証 |
+| `PRODUCTION_URL` | GitHub の Variable | 6時間ごとの本番ヘルスチェック（Supabase の自動停止対策） |
 
-- Claude GitHub App（https://github.com/apps/claude）をリポジトリにインストールする（手元の Claude Code で `/install-github-app` を実行してもよい）
-- ラベル `claude`（実装開始の合図）を作成する
-
-- Settings → Branches で `main` を保護し、「PR 必須」「CI（`backend` / `frontend`）の成功必須」「管理者にも適用」にする。Approve は必須にしない
-- `PRODUCTION_URL` を設定すると、6時間ごとに本番のヘルスチェックが走り、Supabase 無料プランの自動停止を防ぎます
+- Claude API のキーは、AI 採点の実装時に Vercel の環境変数に追加します
+- ローカルの `.env` は `.env.example` のダミー値で動きます
 
 ## 開発の流れ
 
-詳細は [docs/design.md の 10.2](docs/design.md) を参照。
+Issue 駆動で、Claude のエージェントが実装・レビューします。詳細は [docs/design.md の 10章](docs/design.md) を参照してください。
 
-1. オーナーがチャットで要件を伝え、計画エージェント（claude.ai のチャット）が Issue を起票して `claude` ラベルを付ける
-2. 実装エージェント（GitHub Actions）が実装・テストして PR を作成
+1. オーナーが要件を伝え、計画エージェント（claude.ai のチャット）が Issue を起票して `claude` ラベルを付ける
+2. 実装エージェント（GitHub Actions）が実装・テストして PR を作る
 3. レビューエージェントがレビューし、修正エージェントが必須の指摘を直す
-4. 必須指摘がなく CI が成功していれば、計画エージェントがマージし（本番へ自動デプロイ）、オーナーに完了を連絡する
-5. オーナーはマージ後の本番を見て、要望をチャットで伝える。計画エージェントがそれを Issue にして改善する
-6. 日曜にデプロイ締め・タグ付け（`week-01` …）、月曜にメンター面談
+4. CI が成功し必須の指摘がなければ、計画エージェントが `main` にマージする（本番へ自動デプロイ）
+5. オーナーが本番を確認し、要望を伝える
+
+- `main` はブランチ保護（PR 必須・CI 成功必須）。直接コミットしない
+- プレビュー環境は使わず、デプロイは `main` のみ
+- 毎週日曜がデプロイ締め、月曜にメンター面談で本番をデモする
