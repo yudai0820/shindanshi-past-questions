@@ -1,0 +1,314 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
+import {
+  answeredCount,
+  CHOICE_LABELS,
+  choiceFromKey,
+  currentAnswer,
+  initialState,
+  isCorrect,
+  isFinished,
+  nextQuestion,
+  selectChoice,
+  summarize,
+} from "./practice";
+import type { Exam1Session } from "./types";
+
+function CheckIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 12.5l3 3 5-6" />
+    </svg>
+  );
+}
+
+function CrossIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M15 9l-6 6M9 9l6 6" />
+    </svg>
+  );
+}
+
+export function Exam1Practice({ session }: { session: Exam1Session }) {
+  const { questions } = session;
+  const total = questions.length;
+  const [state, setState] = useState(() => initialState(total));
+
+  const finished = isFinished(state);
+  const question = finished ? null : questions[state.index];
+  const answer = currentAnswer(state);
+
+  const choose = useCallback(
+    (choice: number) => {
+      if (!question) return;
+      setState((s) => selectChoice(s, choice, question.choices.length));
+    },
+    [question],
+  );
+  const next = useCallback(() => setState((s) => nextQuestion(s)), []);
+
+  // PC：1〜4 で選択、Enter で次の問題へ
+  useEffect(() => {
+    if (!question) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (e.key === "Enter") {
+        // ボタンにフォーカス中の Enter はクリックとして処理される（二重進行を防ぐ）
+        if (e.target instanceof HTMLElement && e.target.closest("button, a")) {
+          return;
+        }
+        next();
+        return;
+      }
+      const choice = choiceFromKey(e.key, question.choices.length);
+      if (choice !== null) choose(choice);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [question, choose, next]);
+
+  const header = (
+    <header className="border-b border-border bg-card">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 py-2 sm:px-6 lg:max-w-5xl">
+        <div className="flex items-center gap-1">
+          <Link
+            href="/"
+            aria-label="トップに戻る"
+            className="-ml-3 flex size-11 items-center justify-center text-foreground"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="size-6"
+            >
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </Link>
+          <div className="flex flex-1 flex-col">
+            <span className="text-base font-semibold">
+              {session.subjectName}
+            </span>
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              {session.yearLabel}
+              <Badge variant="secondary">サンプル</Badge>
+            </span>
+          </div>
+        </div>
+        <Progress
+          value={(answeredCount(state) / total) * 100}
+          aria-label="進捗"
+          className="gap-2"
+        >
+          <span className="text-sm font-semibold">
+            {finished ? `全${total}問` : `${state.index + 1}問目 / 全${total}問`}
+          </span>
+        </Progress>
+      </div>
+    </header>
+  );
+
+  if (!question) {
+    const { correct } = summarize(
+      state,
+      questions.map((q) => q.correctIndex),
+    );
+    return (
+      <>
+        {header}
+        <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
+          <Card>
+            <CardContent className="flex flex-col items-center gap-4 text-center">
+              <h1 className="text-2xl font-bold">結果</h1>
+              <p role="status" className="text-base">
+                <span className="text-2xl font-bold text-primary">
+                  {total}問中{correct}問正解
+                </span>
+              </p>
+              <p className="text-sm text-muted-foreground">
+                サンプルの問題での結果です
+              </p>
+            </CardContent>
+          </Card>
+          <Link
+            href="/"
+            className={cn(
+              buttonVariants({ size: "lg" }),
+              "min-h-12 w-full text-base",
+            )}
+          >
+            トップへ戻る
+          </Link>
+        </main>
+      </>
+    );
+  }
+
+  const answered = answer !== null;
+  const correct = answered && isCorrect(answer, question.correctIndex);
+
+  return (
+    <>
+      {header}
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 pt-4 pb-28 sm:px-6 lg:grid lg:max-w-5xl lg:grid-cols-[1fr_22rem] lg:items-start lg:gap-x-8 lg:py-8">
+        {answered && (
+          <div
+            role="status"
+            className={cn(
+              "order-1 flex items-center gap-3 rounded-xl border p-4 lg:col-start-2 lg:row-start-1",
+              correct
+                ? "border-success bg-success-soft text-success"
+                : "border-incorrect bg-incorrect-soft text-incorrect",
+            )}
+          >
+            {correct ? (
+              <CheckIcon className="size-8 shrink-0" />
+            ) : (
+              <CrossIcon className="size-8 shrink-0" />
+            )}
+            <div className="flex flex-col">
+              <span className="text-base font-bold">
+                {correct ? "正解" : "不正解"}
+              </span>
+              {!correct && (
+                <span className="text-sm text-foreground">
+                  正解は <strong>{CHOICE_LABELS[question.correctIndex]}</strong>{" "}
+                  です
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="order-2 flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-span-3 lg:row-start-1">
+          <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
+            <h1 className="text-sm font-bold text-primary">
+              第{state.index + 1}問
+            </h1>
+            <p className="text-base leading-relaxed">{question.text}</p>
+          </section>
+
+          <ul className="flex flex-col gap-2">
+            {question.choices.map((text, i) => {
+              const isSelected = answer === i;
+              const isAnswer = answered && i === question.correctIndex;
+              const isWrongPick = answered && isSelected && !isAnswer;
+              const tag = isWrongPick
+                ? "あなたの解答"
+                : isAnswer
+                  ? "正解"
+                  : null;
+              return (
+                <li key={i}>
+                  <button
+                    type="button"
+                    disabled={answered}
+                    onClick={() => choose(i)}
+                    className={cn(
+                      "flex min-h-11 w-full items-start gap-3 rounded-xl border bg-card p-4 text-left text-base leading-relaxed text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      !answered && "border-input hover:bg-accent",
+                      answered && !isAnswer && !isWrongPick &&
+                        "border-border text-muted-foreground",
+                      isAnswer && "border-2 border-success bg-success-soft",
+                      isWrongPick &&
+                        "border-2 border-incorrect bg-incorrect-soft",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold",
+                        isAnswer && "bg-success text-primary-foreground",
+                        isWrongPick && "bg-incorrect text-primary-foreground",
+                      )}
+                    >
+                      {CHOICE_LABELS[i]}
+                    </span>
+                    <span className="flex flex-col gap-1">
+                      {tag && (
+                        <span
+                          className={cn(
+                            "flex items-center gap-1 text-xs font-bold",
+                            isAnswer ? "text-success" : "text-incorrect",
+                          )}
+                        >
+                          {isAnswer ? (
+                            <CheckIcon className="size-4" />
+                          ) : (
+                            <CrossIcon className="size-4" />
+                          )}
+                          {tag}
+                        </span>
+                      )}
+                      <span>{text}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="hidden text-sm text-muted-foreground lg:block">
+            キーボード：1〜4 で選択、Enter で次の問題へ
+          </p>
+        </div>
+
+        {answered && (
+          <>
+            <Card className="order-3 lg:col-start-2 lg:row-start-2">
+              <CardContent className="flex flex-col gap-2">
+                <h2 className="text-base font-semibold">解説</h2>
+                <p className="text-base leading-relaxed">
+                  {question.explanation}
+                </p>
+                <ul className="list-disc pl-5 text-sm leading-relaxed text-muted-foreground">
+                  {question.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+            <div className="fixed inset-x-0 bottom-0 z-10 order-4 border-t border-border bg-card px-4 py-3 lg:static lg:col-start-2 lg:row-start-3 lg:border-0 lg:bg-transparent lg:p-0">
+              <Button
+                size="lg"
+                onClick={next}
+                className="min-h-12 w-full text-base font-bold"
+              >
+                {state.index + 1 >= total ? "結果を見る" : "次の問題へ"}
+              </Button>
+            </div>
+          </>
+        )}
+      </main>
+    </>
+  );
+}
