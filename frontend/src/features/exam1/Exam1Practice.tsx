@@ -248,8 +248,8 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
                     <span
                       className={cn(
                         "flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold",
-                        isAnswer && "bg-success text-white",
-                        isWrongPick && "bg-incorrect text-white",
+                        isAnswer && "bg-success text-primary-foreground",
+                        isWrongPick && "bg-incorrect text-primary-foreground",
                       )}
                     >
                       {CHOICE_LABELS[i]}
