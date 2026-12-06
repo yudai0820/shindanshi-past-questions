@@ -36,6 +36,7 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	defer db.Close()
+	logger.Info("database connected", "url", cfg.DatabaseURL)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
