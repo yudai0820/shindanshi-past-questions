@@ -22,6 +22,11 @@ jobs:
           # Supabase の「Session pooler」の接続文字列（IPv4 対応、ポート 5432）
           DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
         run: |
+          # Secret が未設定（空）のときは失敗させず、警告を出してスキップする（値は出力しない）
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::Secret MIGRATION_DATABASE_URL が未設定のため、マイグレーションをスキップした"
+            exit 0
+          fi
           docker run --rm \
             -v "$PWD/backend/db/migrations:/migrations" \
             migrate/migrate \
