@@ -47,7 +47,7 @@ jobs:
 
             手順：
             1. Issue 本文と、CLAUDE.md・docs/design.md・openapi.yaml を読む
-            2. ブランチ `feature/${{ github.event.issue.number }}-<英語の短い概要>` を main から作る
+            2. 作業ブランチは GitHub Actions が用意した現在のブランチ（`claude/issue-${{ github.event.issue.number }}-...`）をそのまま使う
             3. API を変える場合は先に openapi.yaml を更新する
             4. 実装し、受け入れ条件を満たすテストを追加する
             5. CLAUDE.md の「完了前に必ず実行」をすべて実行し、失敗したら直して全部通るまで繰り返す
@@ -56,9 +56,12 @@ jobs:
                `Closes #${{ github.event.issue.number }}`、変更内容、受け入れ条件ごとの対応状況、
                マージ後に本番で人が確認すべき画面と手順を書く
 
+            注意：コマンドは `&&` などでつながず、1つずつ実行する（ディレクトリ移動は `go -C backend` / `npm --prefix frontend` を使う）。
+            `.github/workflows/` のファイルは権限上 push できないため変更しない。変更が必要な場合は PR 本文に差分を書いて依頼する。
+
             仕様があいまいで判断できない点や、受け入れ条件を満たせない理由がある場合は、
             推測で進めずに Issue にコメントで質問して終了してください。
           claude_args: |
             --max-turns 80
             --permission-mode default
-            --allowedTools "Edit,Write,Read,Glob,Grep,Bash(go test *),Bash(go vet *),Bash(go build *),Bash(go mod tidy),Bash(go mod download),Bash(gofmt *),Bash(npm ci),Bash(npm install *),Bash(npm run lint),Bash(npm run typecheck),Bash(npm run build),Bash(npx shadcn@latest *),Bash(git status),Bash(git diff *),Bash(git log *),Bash(git switch *),Bash(git checkout *),Bash(git add *),Bash(git commit *),Bash(git push *),Bash(gh issue view *),Bash(gh issue comment *),Bash(gh pr create *),Bash(gh pr view *)"
+            --allowedTools "Edit,Write,Read,Glob,Grep,Bash(go -C backend vet ./...),Bash(go -C backend test *),Bash(go -C backend build *),Bash(go -C backend mod tidy),Bash(gofmt *),Bash(npm --prefix frontend ci),Bash(npm --prefix frontend install *),Bash(npm --prefix frontend run lint),Bash(npm --prefix frontend run typecheck),Bash(npm --prefix frontend run build),Bash(npx shadcn@latest *),Bash(git status),Bash(git diff *),Bash(git log *),Bash(git switch *),Bash(git checkout *),Bash(git add *),Bash(git commit *),Bash(git push *),Bash(gh issue view *),Bash(gh issue comment *),Bash(gh pr create *),Bash(gh pr view *)"
