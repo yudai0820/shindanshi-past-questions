@@ -1,0 +1,15 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/server ./cmd/server"
+  bin = "tmp/server"
+  include_dir = ["cmd", "internal"]
+  include_ext = ["go"]
+  exclude_regex = ["_test.go"]
+  delay = 500
+  poll = true
+  log = "build-errors.log"
+
+[misc]
+  clean_on_exit = true

@@ -1,0 +1,90 @@
+# レビュー担当エージェント：PR が作られたら、実装とは別のエージェントがレビューし、
+# 続けて修正担当エージェントが必須の指摘を1回だけ修正する（無限ループを避けるため synchronize では動かさない）
+name: Claude review and fix
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "claude[bot]"
+          prompt: |
+            あなたはこのリポジトリのレビュー担当エージェントです。実装には関わっていません。
+            PR #${{ github.event.pull_request.number }} をレビューしてください。
+
+            観点：
+            1. PR 本文の `Closes #N` が指す Issue の受け入れ条件を、すべて満たしているか
+            2. CLAUDE.md の開発ルール（特にセキュリティ：利用者IDの扱い、RLS、入力検証、秘密情報）に違反していないか
+            3. バグ、エラー処理の漏れ、テスト不足、openapi.yaml と実装の不一致がないか
+
+            問題のある行にはインラインコメントを付け、最後に PR へ総評をコメントしてください。
+            総評では指摘を「必須（マージ前に直す）」と「任意」に分け、
+            必須の指摘がない場合は「必須の指摘なし」と明記してください。
+          claude_args: |
+            --max-turns 40
+            --permission-mode default
+            --allowedTools "Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment,Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr comment *),Bash(gh issue view *)"
+
+  fix:
+    needs: review
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: read
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "claude[bot]"
+          prompt: |
+            あなたはこのリポジトリの修正担当エージェントです。
+            PR #${{ github.event.pull_request.number }} のレビューコメントを読み、
+            「必須」とされた指摘だけを修正してください。必須の指摘がなければ何もせず終了します。
+
+            修正したら CLAUDE.md の「完了前に必ず実行」をすべて通し、同じブランチにコミットして push し、
+            何をどう直したかを PR にコメントしてください。
+            指摘が仕様の判断を必要とする場合は、修正せずに PR へ質問をコメントしてください。
+          claude_args: |
+            --max-turns 60
+            --permission-mode default
+            --allowedTools "Edit,Write,Read,Glob,Grep,Bash(go test *),Bash(go vet *),Bash(go build *),Bash(go mod tidy),Bash(gofmt *),Bash(npm run lint),Bash(npm run typecheck),Bash(npm run build),Bash(git status),Bash(git diff *),Bash(git add *),Bash(git commit *),Bash(git push *),Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr comment *),Bash(gh issue view *)"

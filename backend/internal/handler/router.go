@@ -1,0 +1,59 @@
+// Package handler は HTTP ハンドラを提供する。
+package handler
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+)
+
+// Store はハンドラが必要とするデータアクセスの操作。
+type Store interface {
+	CountSubjects(ctx context.Context) (int, error)
+}
+
+// NewRouter は API のルーティングを組み立てる。
+// 本番では Vercel が /api/* をこのサービスに転送し、パスはそのまま（/api/...）届く。
+func NewRouter(logger *slog.Logger, store Store) http.Handler {
+	h := &handlers{logger: logger, store: store}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", h.health)
+	mux.HandleFunc("/", h.notFound)
+
+	return logRequests(logger, mux)
+}
+
+type handlers struct {
+	logger *slog.Logger
+	store  Store
+}
+
+func (h *handlers) notFound(w http.ResponseWriter, r *http.Request) {
+	writeError(w, http.StatusNotFound, "not_found", "指定された API は存在しません")
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	r.status = code
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		logger.Info("request",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", rec.status,
+			"duration_ms", time.Since(start).Milliseconds(),
+		)
+	})
+}

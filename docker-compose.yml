@@ -1,0 +1,64 @@
+# ローカル開発用。`docker compose up` で db → migrate → backend → frontend の順に起動する
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      TZ: Asia/Tokyo
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # マイグレーションを適用して終了する（本番は GitHub Actions で同じことを行う）
+  migrate:
+    image: migrate/migrate
+    volumes:
+      - ./backend/db/migrations:/migrations
+    command: ["-path=/migrations", "-database=${DATABASE_URL}", "up"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./backend:/app
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      PORT: "8080"
+      TZ: Asia/Tokyo
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    environment:
+      # next.config.ts の開発用 rewrites が /api/* をここへ転送する
+      API_BASE_URL: "http://backend:8080"
+      WATCHPACK_POLLING: "true"
+    depends_on:
+      - backend
+
+volumes:
+  db_data:

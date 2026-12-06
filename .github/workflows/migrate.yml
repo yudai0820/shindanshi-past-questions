@@ -1,0 +1,28 @@
+# main にマイグレーションが入ったら、本番 DB（Supabase）に適用する
+name: Migrate production DB
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/db/migrations/**"
+  workflow_dispatch:
+
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Apply migrations
+        env:
+          # Supabase の「Session pooler」の接続文字列（IPv4 対応、ポート 5432）
+          DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: |
+          docker run --rm \
+            -v "$PWD/backend/db/migrations:/migrations" \
+            migrate/migrate \
+            -path=/migrations -database="$DATABASE_URL" up

@@ -1,0 +1,85 @@
+package handler
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+type fakeStore struct {
+	subjects int
+	err      error
+}
+
+func (f fakeStore) CountSubjects(context.Context) (int, error) {
+	return f.subjects, f.err
+}
+
+func newTestRouter(s Store) http.Handler {
+	return NewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), s)
+}
+
+func TestHealth(t *testing.T) {
+	tests := []struct {
+		name       string
+		store      fakeStore
+		wantStatus int
+		wantBody   healthResponse
+	}{
+		{
+			name:       "DB に接続できれば 200",
+			store:      fakeStore{subjects: 7},
+			wantStatus: http.StatusOK,
+			wantBody:   healthResponse{Status: "ok", Database: "ok", Subjects: 7},
+		},
+		{
+			name:       "DB に接続できなければ 503",
+			store:      fakeStore{err: errors.New("connection refused")},
+			wantStatus: http.StatusServiceUnavailable,
+			wantBody:   healthResponse{Status: "degraded", Database: "unavailable"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
+
+			newTestRouter(tt.store).ServeHTTP(rec, req)
+
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+			var got healthResponse
+			if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+			if got != tt.wantBody {
+				t.Errorf("body = %+v, want %+v", got, tt.wantBody)
+			}
+		})
+	}
+}
+
+func TestNotFound(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/unknown", nil)
+
+	newTestRouter(fakeStore{}).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+	var got errorBody
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if got.Error.Code != "not_found" {
+		t.Errorf("error.code = %q, want %q", got.Error.Code, "not_found")
+	}
+}
