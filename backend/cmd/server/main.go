@@ -7,8 +7,10 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -25,6 +27,16 @@ func main() {
 	}
 }
 
+// databaseTarget は接続文字列からホスト名とDB名だけを取り出す。
+// パスワードなどの秘密情報は含めない。解析できない場合は固定文字列を返す。
+func databaseTarget(databaseURL string) string {
+	u, err := url.Parse(databaseURL)
+	if err != nil || u.Hostname() == "" {
+		return "unknown"
+	}
+	return u.Hostname() + "/" + strings.TrimPrefix(u.Path, "/")
+}
+
 func run(logger *slog.Logger) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -36,7 +48,7 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	defer db.Close()
-	logger.Info("database connected", "url", cfg.DatabaseURL)
+	logger.Info("database pool opened", "target", databaseTarget(cfg.DatabaseURL))
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
