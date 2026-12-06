@@ -27,7 +27,7 @@
 | フロントのテスト | Vitest |
 | バックエンド | Go 1.27（標準 `net/http`）/ pgx v5 |
 | DB | Postgres（本番：Supabase、ローカル：Docker） |
-| マイグレーション | golang-migrate（本番は `main` へのマージ時に GitHub Actions で適用） |
+| マイグレーション | golang-migrate（本番は、`backend/db/migrations/` を変更した PR を `main` にマージしたときに GitHub Actions で適用） |
 | ホスティング | Vercel（Services で、フロントとバックエンドを1プロジェクト・1ドメインで配信） |
 | AI 採点 | Claude API（バックエンドからのみ呼ぶ） |
 | CI・自動化 | GitHub Actions（テスト・lint・型チェック・ビルド、マイグレーション、死活監視、Claude Code による実装・レビュー） |

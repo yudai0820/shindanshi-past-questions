@@ -399,7 +399,7 @@ erDiagram
 ```
 
 - `subjects` は 7科目のマスタ（初期化時のマイグレーションで作成済み）
-- `topics`・`questions.topic_id`・`questions.level` は 2.4 の難易度と分野のための**案**。`topics` は `parent_id` が空なら大分類、あれば中分類。`level` は `practice`（練習）/ `exam`（本番＝過去問）。練習問題は `year`・`number` を持たない。確定は実装の Issue で行う
+- `topics`・`questions.topic_id`・`questions.level` は 2.4 の難易度と分野のための**案**。`topics` は `parent_id` が空なら大分類、あれば中分類。`level` は `practice`（練習）/ `exam`（本番＝過去問）。練習問題は `year`・`number` を持たないため、実装時にこの2列を NULL 許可にする必要がある。確定は実装の Issue で行う
 - `owner_id`：Phase 1 はゲストID、Phase 2 以降はユーザーID
 - `sub_number`：設問1・設問2 のような小問（小問なしは NULL）
 - `all_correct`：公式に「すべての受験者の解答を正解とした」問題
