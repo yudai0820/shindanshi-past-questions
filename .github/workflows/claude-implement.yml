@@ -57,6 +57,7 @@ jobs:
                マージ後に本番で人が確認すべき画面と手順を書く
 
             注意：コマンドは `&&` などでつながず、1つずつ実行する（ディレクトリ移動は `go -C backend` / `npm --prefix frontend` を使う）。
+            npm の依存追加は `npm --prefix frontend install <パッケージ>`、shadcn/ui は `npx shadcn@latest <コマンド> -c frontend` で実行する。
             `.github/workflows/` のファイルは権限上 push できないため変更しない。変更が必要な場合は PR 本文に差分を書いて依頼する。
 
             仕様があいまいで判断できない点や、受け入れ条件を満たせない理由がある場合は、
@@ -64,4 +65,4 @@ jobs:
           claude_args: |
             --max-turns 80
             --permission-mode default
-            --allowedTools "Edit,Write,Read,Glob,Grep,Bash(go -C backend vet ./...),Bash(go -C backend test *),Bash(go -C backend build *),Bash(go -C backend mod tidy),Bash(gofmt *),Bash(npm --prefix frontend ci),Bash(npm --prefix frontend install *),Bash(npm --prefix frontend run lint),Bash(npm --prefix frontend run typecheck),Bash(npm --prefix frontend run build),Bash(npx shadcn@latest *),Bash(git status),Bash(git diff *),Bash(git log *),Bash(git switch *),Bash(git checkout *),Bash(git add *),Bash(git commit *),Bash(git push *),Bash(gh issue view *),Bash(gh issue comment *),Bash(gh pr create *),Bash(gh pr view *)"
+            --allowedTools "Edit,Write,Read,Glob,Grep,Bash(go -C backend vet ./...),Bash(go -C backend test *),Bash(go -C backend build *),Bash(go -C backend mod tidy),Bash(gofmt *),Bash(npm --prefix frontend *),Bash(npm view *),Bash(npm --prefix frontend run lint),Bash(npm --prefix frontend run typecheck),Bash(npm --prefix frontend run build),Bash(npx shadcn@latest *),Bash(git status),Bash(git diff *),Bash(git log *),Bash(git switch *),Bash(git checkout *),Bash(git add *),Bash(git commit *),Bash(git push *),Bash(gh issue view *),Bash(gh issue comment *),Bash(gh pr create *),Bash(gh pr view *)"
