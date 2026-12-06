@@ -1,7 +1,7 @@
 # 診断士 過去問トレーニング
 
 中小企業診断士 第1次試験の過去問アプリ。アプリ開発講座の卒業制作（提出期限 2027-01-24）。
-要件・アーキテクチャは `docs/design.md` を参照。
+要件・アーキテクチャは `docs/design.md` を参照。画面の見た目のルール（色・文字サイズ・余白・コンポーネントの使い分け）は `docs/ui.md` を参照し、フロントエンドの実装では必ず従う。
 
 ## 構成
 - `frontend/`：Next.js 16（App Router）+ TypeScript + Tailwind CSS 4。Next.js 固有のルールは `frontend/AGENTS.md` を参照

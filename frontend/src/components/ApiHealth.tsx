@@ -2,6 +2,14 @@
 
 import { useEffect, useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
 type Health = {
   status: "ok" | "degraded";
   database: "ok" | "unavailable";
@@ -33,22 +41,44 @@ export function ApiHealth() {
   }, []);
 
   return (
-    <section className="w-full rounded-lg border border-zinc-200 p-4 text-sm">
-      <h2 className="mb-2 font-semibold">システム状態</h2>
-      {state.kind === "loading" && <p className="text-zinc-500">確認中…</p>}
-      {state.kind === "error" && (
-        <p className="text-red-600">API に接続できません（{state.message}）</p>
-      )}
-      {state.kind === "ready" && (
-        <dl className="grid grid-cols-[6rem_1fr] gap-y-1">
-          <dt className="text-zinc-500">API</dt>
-          <dd>{state.health.status === "ok" ? "✅ 正常" : "⚠️ 一部異常"}</dd>
-          <dt className="text-zinc-500">データベース</dt>
-          <dd>{state.health.database === "ok" ? "✅ 接続OK" : "❌ 接続不可"}</dd>
-          <dt className="text-zinc-500">科目マスタ</dt>
-          <dd>{state.health.subjects} 件</dd>
-        </dl>
-      )}
-    </section>
+    <Card className="w-full text-sm">
+      <CardHeader>
+        <CardTitle>システム状態</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {state.kind === "loading" && (
+          <p className="text-muted-foreground">確認中…</p>
+        )}
+        {state.kind === "error" && (
+          <p className="text-destructive">
+            API に接続できません（{state.message}）
+          </p>
+        )}
+        {state.kind === "ready" && (
+          <dl className="grid grid-cols-[7rem_1fr] items-center gap-y-2">
+            <dt className="text-muted-foreground">API</dt>
+            <dd>
+              <Badge
+                variant={state.health.status === "ok" ? "default" : "destructive"}
+              >
+                {state.health.status === "ok" ? "正常" : "一部異常"}
+              </Badge>
+            </dd>
+            <dt className="text-muted-foreground">データベース</dt>
+            <dd>
+              <Badge
+                variant={
+                  state.health.database === "ok" ? "default" : "destructive"
+                }
+              >
+                {state.health.database === "ok" ? "接続OK" : "接続不可"}
+              </Badge>
+            </dd>
+            <dt className="text-muted-foreground">科目マスタ</dt>
+            <dd>{state.health.subjects} 件</dd>
+          </dl>
+        )}
+      </CardContent>
+    </Card>
   );
 }
