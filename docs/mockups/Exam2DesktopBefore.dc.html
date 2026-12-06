@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>2次 解答画面（PC・採点前）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2445B8}a:hover{color:#1A3490}
+button,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="width:100%;min-height:900px;box-sizing:border-box;background:#F4F5F7;font-family:'Noto Sans JP',sans-serif;color:#16191D;display:flex;flex-direction:column">
+  <header style="background:#FFFFFF;border-bottom:1px solid #DDE1E6">
+    <div style="max-width:1200px;margin:0 auto;padding:0 24px;height:60px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <a href="#" style="font-size:17px;font-weight:700;color:#16191D;text-decoration:none">診断士 過去問トレーニング</a>
+      <nav aria-label="メイン" style="display:flex;gap:24px;font-size:14px">
+        <a href="#" style="color:#4A5260;text-decoration:none">1次試験</a>
+        <a href="#" style="color:#2445B8;font-weight:700;text-decoration:none">2次試験</a>
+        <a href="#" style="color:#4A5260;text-decoration:none">学習履歴</a>
+      </nav>
+    </div>
+  </header>
+
+  <div style="max-width:1200px;width:100%;margin:0 auto;padding:20px 24px 32px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;align-items:baseline;gap:16px;flex-wrap:wrap">
+      <h1 style="margin:0;font-size:20px;font-weight:700">事例I　組織・人事</h1>
+      <span style="font-size:13px;color:#5F6875">令和7年度（サンプル）・与件文と設問は実際の過去問ではありません</span>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+      <section aria-label="与件文" style="flex:1 1 440px;min-width:0;background:#FFFFFF;border:1px solid #DDE1E6;border-radius:12px;display:flex;flex-direction:column">
+        <div style="padding:14px 20px;border-bottom:1px solid #EEF0F3;display:flex;justify-content:space-between;align-items:center">
+          <h2 style="margin:0;font-size:15px;font-weight:700">与件文</h2>
+          <span style="font-size:12px;color:#5F6875">左右に並べて読みながら解答できます</span>
+        </div>
+        <div style="height:640px;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:16px;font-size:15px;line-height:1.95">
+          <p style="margin:0;display:flex;gap:12px"><span style="flex-shrink:0;font-size:12px;color:#5F6875;line-height:2.5">1</span><span>A社は、地方都市で創業70年を迎える和菓子の製造販売業者である。資本金は3,000万円、従業員は正社員25名とパート30名である。現社長は3代目で、2年前に先代から事業を承継した。</span></p>
+          <p style="margin:0;display:flex;gap:12px"><span style="flex-shrink:0;font-size:12px;color:#5F6875;line-height:2.5">2</span><span>主力商品は地元産の小豆を使ったどら焼きで、市内の直営店3店舗と駅の土産物店で販売している。職人の多くは50代以上で、製法は職人の経験に頼る部分が大きく、若手への技能の継承が課題となっている。</span></p>
+          <p style="margin:0;display:flex;gap:12px"><span style="flex-shrink:0;font-size:12px;color:#5F6875;line-height:2.5">3</span><span>3代目社長は就任後、ECサイトでの販売を始め、若手社員を中心としたプロジェクトチームを立ち上げた。一方で、古参の職人からは新しい取り組みに対する反発もみられる。</span></p>
+        </div>
+      </section>
+
+      <section aria-label="設問と解答" style="flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:14px">
+        <nav aria-label="設問" style="display:flex;gap:8px;flex-wrap:wrap">
+          <a href="#" aria-current="true" style="min-height:40px;padding:0 16px;border-radius:20px;background:#2445B8;color:#FFFFFF;font-size:14px;font-weight:700;display:flex;align-items:center;text-decoration:none">第1問</a>
+          <a href="#" style="min-height:40px;padding:0 16px;border-radius:20px;background:#FFFFFF;border:1px solid #C9CFD8;color:#16191D;font-size:14px;display:flex;align-items:center;text-decoration:none">第2問</a>
+          <a href="#" style="min-height:40px;padding:0 16px;border-radius:20px;background:#FFFFFF;border:1px solid #C9CFD8;color:#16191D;font-size:14px;display:flex;align-items:center;text-decoration:none">第3問</a>
+          <a href="#" style="min-height:40px;padding:0 16px;border-radius:20px;background:#FFFFFF;border:1px solid #C9CFD8;color:#16191D;font-size:14px;display:flex;align-items:center;text-decoration:none">第4問</a>
+          <a href="#" style="min-height:40px;padding:0 16px;border-radius:20px;background:#FFFFFF;border:1px solid #C9CFD8;color:#16191D;font-size:14px;display:flex;align-items:center;text-decoration:none">第5問</a>
+        </nav>
+        <div style="background:#FFFFFF;border:1px solid #DDE1E6;border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:8px">
+          <h2 style="margin:0;font-size:14px;font-weight:700;color:#2445B8">第1問（配点20点）</h2>
+          <p style="margin:0;font-size:16px;line-height:1.8">A社が長年にわたり地域で事業を継続できた要因を、100字以内で述べよ。</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <label for="answer1" style="font-size:14px;font-weight:700">あなたの解答</label>
+          <textarea id="answer1" rows="5" style="box-sizing:border-box;width:100%;border:1px solid #9AA3AF;border-radius:10px;padding:14px;font-size:16px;line-height:1.8;color:#16191D;background:#FFFFFF;resize:vertical">要因は、①地元産小豆を使ったどら焼きが地域で長く支持され、②直営店と土産物店という安定した販路を持ち、③熟練職人の技能で品質を守ってきたことである。</textarea>
+          <div style="display:flex;justify-content:space-between;font-size:13px">
+            <span style="color:#5F6875">句読点・記号も1字と数えます</span>
+            <span style="font-weight:700"><span style="color:#2445B8">74</span> / 100字</span>
+          </div>
+          <div style="height:4px;border-radius:2px;background:#E6E9EE"><div style="width:74%;height:4px;border-radius:2px;background:#2445B8"></div></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <span style="font-size:13px;color:#5F6875">本日の残り採点回数：4 / 5回</span>
+          <button style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 28px;border:0;border-radius:12px;background:#2445B8;color:#FFFFFF;font-size:16px;font-weight:700">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            AI で採点する
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
