@@ -25,9 +25,11 @@ jobs:
           pdftotext -layout out/C1JC2026.pdf out/C1JC2026.layout.txt
           pdftotext out/C1JC2026.pdf out/C1JC2026.raw.txt
           wc -l out/*.txt
-          echo "第N問の見出しの数: $(grep -cE '^\s*第\s*[0-9０-９]+\s*問' out/C1JC2026.raw.txt)"
-          echo "埋め込み画像の数: $(pdfimages -list out/C1JC2026.pdf | tail -n +3 | wc -l)"
-          echo "正解ページ内の PDF リンク:"; grep -oE 'href="[^"]*\.pdf"' out/kaitou.html | head -20 || true
+          curl -fsSL -o out/2026C.pdf https://www.jf-cmca.jp/attach/test/r08/1ji_seikai/2026C.pdf
+          pdftotext -layout out/2026C.pdf out/2026C.txt
+          echo "===== 正解 PDF（記号と数字のみ）"; cat out/2026C.txt
+          echo "===== 問題（layout、伏せ字）"; python3 tools/poc/mask.py out/C1JC2026.layout.txt 0 260
+          echo "===== 問題（raw、伏せ字）"; python3 tools/poc/mask.py out/C1JC2026.raw.txt 0 120
       - uses: actions/upload-artifact@v4
         with:
           name: poc-out
