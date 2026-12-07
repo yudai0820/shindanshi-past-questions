@@ -9,6 +9,15 @@ on:
 jobs:
   fetch:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: poc
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v6
       - name: poppler を入れる
@@ -27,9 +36,14 @@ jobs:
           wc -l out/*.txt
           curl -fsSL -o out/2026C.pdf https://www.jf-cmca.jp/attach/test/r08/1ji_seikai/2026C.pdf
           pdftotext -layout out/2026C.pdf out/2026C.txt
-          echo "===== 正解 PDF（記号と数字のみ）"; cat out/2026C.txt
-          echo "===== 問題（layout、伏せ字）"; python3 tools/poc/mask.py out/C1JC2026.layout.txt 0 260
-          echo "===== 問題（raw、伏せ字）"; python3 tools/poc/mask.py out/C1JC2026.raw.txt 0 120
+      - name: 読み取りと正解の突き合わせ
+        run: python3 tools/poc/parse.py out/C1JC2026.layout.txt out/2026C.txt out/questions.json
+      - name: Postgres への投入
+        env:
+          DATABASE_URL: postgresql://app:app@localhost:5432/poc
+        run: |
+          pip install -q "psycopg[binary]"
+          python3 tools/poc/load.py out/questions.json
       - uses: actions/upload-artifact@v4
         with:
           name: poc-out
