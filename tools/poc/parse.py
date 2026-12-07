@@ -85,7 +85,7 @@ def parse_questions(text):
 def parse_answers(text):
     """正解表：2段組みで、小問の2行目以降は「第N問」が省略される。列ごとに直前の問題番号を引き継ぐ"""
     rows, last = [], {}
-    pat = re.compile(r"(?:第\s*([0-9０-９]+)\s*問\s+)?(-|[0-9０-９]+)\s+(\S+)\s+([0-9０-９]+)(?=\s|$)")
+    pat = re.compile(r"(?:第\s*([0-9０-９]+)\s*問\s+)?(-|(?:設問)?[0-9０-９]+)\s+(\S+)\s+([0-9０-９]+)(?=\s|$)")
     for line in text.split("\n"):
         if "問題" in line and "正解" in line:
             continue
@@ -95,7 +95,7 @@ def parse_answers(text):
                 last[col] = int(m.group(1).translate(Z2H))
             if col not in last:
                 continue
-            sub = m.group(2)
+            sub = m.group(2).replace("設問", "")
             rows.append({"number": last[col],
                          "sub_number": None if sub == "-" else int(sub.translate(Z2H)),
                          "answer": m.group(3), "points": int(m.group(4).translate(Z2H))})
