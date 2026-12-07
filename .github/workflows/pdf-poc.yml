@@ -29,32 +29,19 @@ jobs:
           curl -fsSL -o out/kaitou.html https://www.jf-cmca.jp/contents/010_c_/010_c_r08_shiken/R08_1ji_shiken_kaitou.html
           ls -l out
           pdfinfo out/C1JC2026.pdf | grep -E 'Pages|Producer|Creator'
-      - name: 令和8年度の7科目を読み取り、正解と突き合わせる
+      - name: 全年度の URL を調べる（リンクと HTTP ステータスだけを出す）
         run: |
           curl -fsSL -o out/mondai.html https://www.jf-cmca.jp/contents/010_c_/shikenmondai.html
-          grep -oE 'attach/test/shikenmondai/1ji2026/[A-Za-z0-9_]+\.pdf' out/mondai.html | sort -u > out/links.txt
-          cat out/links.txt
-          for k in A B C D E F G; do
-            f=$(grep -E "/${k}1J${k}2026\.pdf" out/links.txt | head -1 || true)
-            [ -z "$f" ] && f=$(grep -E "/${k}[^/]*\.pdf" out/links.txt | head -1 || true)
-            echo "===== 科目 $k: $f"
-            [ -z "$f" ] && continue
-            curl -fsSL -o out/q$k.pdf "https://www.jf-cmca.jp/$f"
-            curl -fsSL -o out/a$k.pdf "https://www.jf-cmca.jp/attach/test/r08/1ji_seikai/2026$k.pdf"
-            pdftotext -layout out/q$k.pdf out/q$k.txt 2>/dev/null
-            pdftotext -layout out/a$k.pdf out/a$k.txt 2>/dev/null
-            python3 tools/poc/parse.py out/q$k.txt out/a$k.txt out/q$k.json 3 || true
-            [ "$k" = G ] && cat out/a$k.txt
+          echo "===== 問題 PDF のリンク（1次）"
+          grep -oE 'attach/test/shikenmondai/[^"]+\.pdf' out/mondai.html | grep -iv '2ji' | sort -u
+          echo "===== 正解ページの候補"
+          for y in $(seq 2007 2026); do
+            for k in A C; do
+              for p in "attach/test/r$(printf %02d $((y-2018)))/1ji_seikai/${y}${k}.pdf" "attach/test/h$(printf %02d $((y-1988)))/1ji_seikai/${y}${k}.pdf"; do
+                c=$(curl -s -o /dev/null -w '%{http_code}' "https://www.jf-cmca.jp/$p")
+                [ "$c" = 200 ] && echo "$y $k 200 $p"
+              done
+            done
           done
-          cp out/qC.json out/questions.json
-      - name: Postgres への投入
-        env:
-          DATABASE_URL: postgresql://app:app@localhost:5432/poc
-        run: |
-          pip install -q "psycopg[binary]"
-          python3 tools/poc/load.py out/questions.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: poc-out
-          path: out/
-          retention-days: 1
+          echo "===== サイト内の正解ページへのリンク"
+          for u in contents/007_shiken.html contents/010_c_/shikenmondai.html; do curl -fsSL "https://www.jf-cmca.jp/$u" | grep -oE 'href="[^"]*(kaitou|seikai)[^"]*"' | sort -u; done
