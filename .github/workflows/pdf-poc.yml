@@ -44,6 +44,7 @@ jobs:
             pdftotext -layout out/q$k.pdf out/q$k.txt 2>/dev/null
             pdftotext -layout out/a$k.pdf out/a$k.txt 2>/dev/null
             python3 tools/poc/parse.py out/q$k.txt out/a$k.txt out/q$k.json 3 || true
+            [ "$k" = G ] && cat out/a$k.txt
           done
           cp out/qC.json out/questions.json
       - name: Postgres への投入

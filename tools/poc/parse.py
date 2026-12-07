@@ -83,12 +83,23 @@ def parse_questions(text):
     return result
 
 def parse_answers(text):
-    rows = []
-    for m in re.finditer(r"第\s*([0-9０-９]+)\s*問\s+(-|[0-9０-９]+)\s+([アイウエオ]|[^\s]+)\s+([0-9０-９]+)", text):
-        sub = m.group(2)
-        rows.append({"number": int(m.group(1).translate(Z2H)),
-                     "sub_number": None if sub == "-" else int(sub.translate(Z2H)),
-                     "answer": m.group(3), "points": int(m.group(4).translate(Z2H))})
+    """正解表：2段組みで、小問の2行目以降は「第N問」が省略される。列ごとに直前の問題番号を引き継ぐ"""
+    rows, last = [], {}
+    pat = re.compile(r"(?:第\s*([0-9０-９]+)\s*問\s+)?(-|[0-9０-９]+)\s+(\S+)\s+([0-9０-９]+)(?=\s|$)")
+    for line in text.split("\n"):
+        if "問題" in line and "正解" in line:
+            continue
+        for m in pat.finditer(line):
+            col = 0 if m.start() < 15 else 1  # 左の列は行頭付近から始まる
+            if m.group(1):
+                last[col] = int(m.group(1).translate(Z2H))
+            if col not in last:
+                continue
+            sub = m.group(2)
+            rows.append({"number": last[col],
+                         "sub_number": None if sub == "-" else int(sub.translate(Z2H)),
+                         "answer": m.group(3), "points": int(m.group(4).translate(Z2H))})
+    rows.sort(key=lambda r: (r["number"], r["sub_number"] or 0))
     return rows
 
 if __name__ == "__main__":
