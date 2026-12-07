@@ -1,6 +1,6 @@
 # 検証用（Issue #4）：問題 PDF のテキストと正解 PDF のテキストを読み取り、構造化して JSON にする
 # 出力するのは件数・検証結果だけ（問題文はログに出さない）
-import json, re, sys, unicodedata
+import json, os, re, sys, unicodedata
 
 Z2H = str.maketrans("０１２３４５６７８９", "0123456789")
 MARKERS = "アイウエオ"
@@ -98,7 +98,9 @@ if __name__ == "__main__":
     amap = {(a["number"], a["sub_number"]): a for a in ans}
     ok = 0
     print(f"読み取った問題（小問含む）: {len(qs)} / 正解表の行: {len(ans)} / 配点合計: {sum(a['points'] for a in ans)}")
-    print("番号 小問 本文字数 選択肢数 ラベル 解答群 正解 照合 図表の可能性")
+    verbose = os.environ.get("VERBOSE") == "1"
+    if verbose:
+        print("番号 小問 本文字数 選択肢数 ラベル 解答群 正解 照合 図表の可能性")
     for q in qs:
         a = amap.get((q["number"], q["sub_number"]))
         labels = "".join(c["label"] for c in q["choices"])
@@ -108,7 +110,8 @@ if __name__ == "__main__":
         fig = "あり" if re.search(r"図|表|グラフ|下記の(?:資料|データ)", q["lead"] + q["body"]) else ""
         q["answer"] = a["answer"] if a else None
         q["points"] = a["points"] if a else None
-        print(f"{q['number']:>3} {q['sub_number'] or '-':>3} {len(q['lead'])+len(q['body']):>6} {len(labels):>4} {labels:<5} {'○' if q['has_group'] else '':<2} {q['answer'] or '?':<2} {'OK' if valid else 'NG':<2} {fig}")
+        if verbose or not valid:
+            print(f"{q['number']:>3} {q['sub_number'] or '-':>3} {len(q['lead'])+len(q['body']):>6} {len(labels):>4} {labels:<5} {'○' if q['has_group'] else '':<2} {q['answer'] or '?':<2} {'OK' if valid else 'NG':<2} {fig}")
     print(f"検証 OK: {ok} / {len(qs)}")
     ng = [q["number"] for q in qs if not q.get("_ok")]
     for n in sorted(set(ng))[:int(sys.argv[4]) if len(sys.argv) > 4 else 0]:
