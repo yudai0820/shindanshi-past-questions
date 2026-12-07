@@ -37,15 +37,16 @@ type Answer struct {
 	Points    int
 }
 
+// 全角スペース（U+3000）も空白として扱う（Go の \s は全角スペースを含まないため）
 var (
-	reFooter   = regexp.MustCompile(`\.indd\s`)
-	rePageNo   = regexp.MustCompile(`^\s*\d{1,3}\s*$`)
-	reSubject  = regexp.MustCompile(`^\s*[Ａ-Ｇ]\s*$`)
-	reGroup    = regexp.MustCompile(`^\s*〔解答群〕\s*$`)
-	reChoice   = regexp.MustCompile(`^\s*([アイウエオ])(?:\s+(.*))?$`)
-	reQuestion = regexp.MustCompile(`^\s*第\s*([０-９0-9]+)\s*問\s*$`)
-	reSub      = regexp.MustCompile(`^\s*[（(]\s*設問\s*([０-９0-9]+)\s*[）)]\s*(.*)$`)
-	reAnswer   = regexp.MustCompile(`(?:第\s*([0-9０-９]+)\s*問\s+)?(-|(?:設問)?[0-9０-９]+)\s+(\S+)\s+([0-9０-９]+)(?:\s|$)`)
+	reFooter   = regexp.MustCompile(`\.indd[\s\x{3000}]`)
+	rePageNo   = regexp.MustCompile(`^[\s\x{3000}]*\d{1,3}[\s\x{3000}]*$`)
+	reSubject  = regexp.MustCompile(`^[\s\x{3000}]*[Ａ-Ｇ][\s\x{3000}]*$`)
+	reGroup    = regexp.MustCompile(`^[\s\x{3000}]*〔解答群〕[\s\x{3000}]*$`)
+	reChoice   = regexp.MustCompile(`^[\s\x{3000}]*([アイウエオ])(?:[\s\x{3000}]+(.*))?$`)
+	reQuestion = regexp.MustCompile(`^[\s\x{3000}]*第[\s\x{3000}]*([０-９0-9]+)[\s\x{3000}]*問[\s\x{3000}]*$`)
+	reSub      = regexp.MustCompile(`^[\s\x{3000}]*[（(][\s\x{3000}]*設問[\s\x{3000}]*([０-９0-9]+)[\s\x{3000}]*[）)][\s\x{3000}]*(.*)$`)
+	reAnswer   = regexp.MustCompile(`(?:第[\s\x{3000}]*([0-9０-９]+)[\s\x{3000}]*問[\s\x{3000}]+)?(-|(?:設問)?[0-9０-９]+)[\s\x{3000}]+([^\s\x{3000}]+)[\s\x{3000}]+([0-9０-９]+)(?:[\s\x{3000}]|$)`)
 	reFigure   = regexp.MustCompile(`図|表|グラフ|下記の(?:資料|データ)`)
 
 	digits = strings.NewReplacer("０", "0", "１", "1", "２", "2", "３", "3", "４", "4",

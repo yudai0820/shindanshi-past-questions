@@ -258,6 +258,23 @@ flowchart LR
 | 本番 Dockerfile | frontend のみ（Cloud Run 想定） | 不要（Vercel がビルド） | デプロイを単純化 |
 | CI・テスト | なし | あり | 週次デプロイを安全に回すため |
 
+### 4.9 1次の過去問の取り込み
+
+公式サイト（日本中小企業診断士協会連合会）の問題 PDF と正解 PDF から、過去問を取り込む（#4 で技術検証、#27 で実装）。
+
+```
+問題 PDF・正解 PDF をダウンロード（GitHub Actions）
+  → pdftotext -layout でテキスト化
+  → 問題（第N問・設問N）・本文・選択肢（ア〜オ）と、正解表（問題・設問・正解・配点）を読み取る
+  → 検証（選択肢が4〜5個でアから連番、正解の記号が選択肢にある、本文が空でない、正解表に行がある）
+  → 検証に通った問題だけを DB に投入（科目・年度単位のトランザクション、再実行しても重複しない）
+```
+
+- ツール：`backend/cmd/importer`（読み取りと検証は `backend/internal/importer`、投入は `internal/store`）
+- **問題データはリポジトリに置かない**（公式サイトの利用条件を確認中のため）。ログ・Issue・PR にも問題文を出さず、件数と照合結果だけを出す
+- 図・グラフは PDF 内で線で描かれていてテキストにならないため、別途画像として取り込む（#29）。選択肢がグラフの問題は現状取り込めない
+- 解説は公式にないため、別途作成する
+
 ---
 
 ## 5. API 開発の進め方：OpenAPI と画面の先行実装
@@ -341,7 +358,11 @@ erDiagram
     smallint year
     smallint number
     smallint sub_number
+    text lead
     text body
+    text answer_label
+    boolean has_figure
+    text source_url
     text explanation
     text image_path
     boolean all_correct
@@ -406,7 +427,8 @@ erDiagram
 - `points`：配点（公式の「正解と配点」から）
 - `cases.body` は与件文、`cases.intent` は公式の「出題の趣旨」
 - `scorings.feedback` は観点別評価・講評・改善のヒント（JSON）。`model` と `rubric_version` で「どのモデル・どの採点基準で採点したか」を残す
-- 問題データは `backend/db/seed/*.json` で管理し、**1次は1科目・1年分、2次は1事例分**から始める
+- 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`topic_id`・`level`・`explanation`・`image_path`・`all_correct` は後続で追加する
+- 1次の問題データは公式サイトの PDF から取り込みツールで投入する（→ 4.9）。リポジトリには置かない。2次の事例データの扱いは別途決める
 
 ---
 
@@ -461,14 +483,15 @@ erDiagram
 ├── backend/
 │   ├── go.mod
 │   ├── .air.toml / Dockerfile.dev
-│   ├── cmd/server/main.go
+│   ├── cmd/server/main.go       # API サーバー
+│   ├── cmd/importer/main.go     # 1次の過去問の取り込みツール（→ 4.9）
 │   ├── internal/
 │   │   ├── config/              # 環境変数の読み込み
 │   │   ├── handler/             # HTTP ハンドラ・ルーティング
+│   │   ├── importer/            # 過去問 PDF の読み取りと検証
 │   │   └── store/               # DB アクセス（pgx）
 │   └── db/
-│       ├── migrations/          # golang-migrate
-│       └── seed/                # 問題データ（JSON）
+│       └── migrations/          # golang-migrate
 └── frontend/
     ├── package.json
     ├── next.config.ts           # 開発時のみ /api rewrites

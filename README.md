@@ -76,6 +76,20 @@ docker compose run --rm migrate
 - 後方互換で書く（列の削除・改名をしない）。`.down.sql` も書く
 - 新しいテーブルには、同じマイグレーションで RLS を有効にする（詳細は [CLAUDE.md](CLAUDE.md)）
 
+### 過去問の取り込み
+
+1次の過去問は、公式サイトの問題 PDF・正解 PDF から取り込みツールで DB に入れます。問題データはリポジトリに置きません（詳細は [docs/design.md の 4.9](docs/design.md)）。
+
+```bash
+# pdftotext（poppler-utils）が必要。DATABASE_URL の DB に投入する
+go -C backend run ./cmd/importer --subject C --year 2026 \
+  --questions /path/to/問題.pdf --answers /path/to/正解.pdf \
+  --source-url <問題 PDF の URL> --dry-run   # --dry-run を外すと投入する
+```
+
+- 出力は件数・照合結果・取り込めなかった問題の番号と理由だけです（問題文は出しません）
+- 本番への取り込みは GitHub Actions で行います
+
 ## 環境変数・Secret
 
 値はリポジトリに書きません。
