@@ -1,0 +1,35 @@
+# 検証用（Issue #4）：公式サイトの PDF をダウンロードしてテキスト化できるかを確かめる。main にはマージしない
+# ログには件数などの結果だけを出し、問題文は出さない
+name: PDF import PoC
+
+on:
+  push:
+    branches: ['poc/4-pdf-import']
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: poppler を入れる
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: 問題 PDF と正解ページをダウンロード
+        run: |
+          mkdir -p out
+          curl -fsSL -o out/C1JC2026.pdf https://www.jf-cmca.jp/attach/test/shikenmondai/1ji2026/C1JC2026.pdf
+          curl -fsSL -o out/kaitou.html https://www.jf-cmca.jp/contents/010_c_/010_c_r08_shiken/R08_1ji_shiken_kaitou.html
+          ls -l out
+          pdfinfo out/C1JC2026.pdf | grep -E 'Pages|Producer|Creator'
+      - name: テキスト化（件数だけ確認）
+        run: |
+          pdftotext -layout out/C1JC2026.pdf out/C1JC2026.layout.txt
+          pdftotext out/C1JC2026.pdf out/C1JC2026.raw.txt
+          wc -l out/*.txt
+          echo "第N問の見出しの数: $(grep -cE '^\s*第\s*[0-9０-９]+\s*問' out/C1JC2026.raw.txt)"
+          echo "埋め込み画像の数: $(pdfimages -list out/C1JC2026.pdf | tail -n +3 | wc -l)"
+          echo "正解ページ内の PDF リンク:"; grep -oE 'href="[^"]*\.pdf"' out/kaitou.html | head -20 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: poc-out
+          path: out/
+          retention-days: 1
