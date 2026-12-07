@@ -40,6 +40,13 @@ def parse_block(lines):
     chs = [{"label": c["label"], "body": join(c["lines"])} for c in choices]
     return {"body": join(body), "choices": chs, "has_group": in_group}
 
+RAW = {}
+
+def mask(line):
+    keep = set("第問アイウエオ〔〕解答群設ａｂｃｄｅ①②③④⑤（）() 　")
+    m = "".join(ch if (ch in keep or ch.isascii()) else "○" for ch in line)
+    return re.sub("○+", lambda x: f"○{len(x.group())}", m)
+
 def parse_questions(text):
     lines = clean_lines(text)
     qs, cur = [], None
@@ -48,6 +55,7 @@ def parse_questions(text):
         if m:
             cur = {"number": int(m.group(1).translate(Z2H)), "lines": []}
             qs.append(cur)
+            RAW[cur["number"]] = cur["lines"]
             continue
         if cur is not None:
             cur["lines"].append(l)
@@ -94,9 +102,16 @@ if __name__ == "__main__":
         labels = "".join(c["label"] for c in q["choices"])
         valid = bool(a) and labels == MARKERS[:len(labels)] and len(labels) >= 4 and a["answer"] in labels and all(c["body"] for c in q["choices"])
         ok += valid
+        q["_ok"] = valid
         fig = "あり" if re.search(r"図|表|グラフ|下記の(?:資料|データ)", q["lead"] + q["body"]) else ""
         q["answer"] = a["answer"] if a else None
         q["points"] = a["points"] if a else None
         print(f"{q['number']:>3} {q['sub_number'] or '-':>3} {len(q['lead'])+len(q['body']):>6} {len(labels):>4} {labels:<5} {'○' if q['has_group'] else '':<2} {q['answer'] or '?':<2} {'OK' if valid else 'NG':<2} {fig}")
     print(f"検証 OK: {ok} / {len(qs)}")
+    ng = [q["number"] for q in qs if not q.get("_ok")]
+    for n in sorted(set(ng))[:int(sys.argv[4]) if len(sys.argv) > 4 else 0]:
+        print(f"----- 第{n}問（伏せ字）")
+        for l in RAW[n]:
+            if l.strip():
+                print("   |" + mask(l))
     json.dump(qs, open(sys.argv[3], "w", encoding="utf-8"), ensure_ascii=False)

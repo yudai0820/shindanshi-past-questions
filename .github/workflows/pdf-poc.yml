@@ -37,7 +37,7 @@ jobs:
           curl -fsSL -o out/2026C.pdf https://www.jf-cmca.jp/attach/test/r08/1ji_seikai/2026C.pdf
           pdftotext -layout out/2026C.pdf out/2026C.txt
       - name: 読み取りと正解の突き合わせ
-        run: python3 tools/poc/parse.py out/C1JC2026.layout.txt out/2026C.txt out/questions.json
+        run: python3 tools/poc/parse.py out/C1JC2026.layout.txt out/2026C.txt out/questions.json 12
       - name: Postgres への投入
         env:
           DATABASE_URL: postgresql://app:app@localhost:5432/poc
