@@ -28,9 +28,11 @@ def parse_block(lines):
         if re.fullmatch(r"\s*〔解答群〕\s*", l):
             in_group = True
             continue
-        m = re.match(r"^\s*([アイウエオ])(\s{2,}|\s*$)(.*)$", l)
-        if m:
-            cur = {"label": m.group(1), "lines": [m.group(3)]}
+        # 選択肢の行：行頭の ア〜オ ＋ 空白。ア→イ→ウ… の順に現れたものだけを選択肢とみなす（本文中の誤検知を防ぐ）
+        expected = MARKERS[len(choices)] if len(choices) < len(MARKERS) else None
+        m = re.match(r"^\s*([アイウエオ])(?:\s+(.*))?$", l)
+        if m and m.group(1) == expected:
+            cur = {"label": m.group(1), "lines": [m.group(2) or ""]}
             choices.append(cur)
             continue
         if cur is not None:
