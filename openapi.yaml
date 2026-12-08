@@ -7,12 +7,16 @@ info:
     このファイルを仕様の正とし、フロントエンド（TypeScript）とバックエンド（Go）の型を生成する。
 servers:
   - url: /api
+# 本番は BASIC_AUTH_USER・BASIC_AUTH_PASSWORD が設定されているとき、/health 以外に Basic 認証がかかる（Issue #32）
+security:
+  - basicAuth: []
 paths:
   /health:
     get:
       operationId: getHealth
       summary: API と DB の状態を返す
       tags: [system]
+      security: []  # 死活監視のため認証なし
       responses:
         "200":
           description: 正常
@@ -27,6 +31,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/Health"
 components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+  responses:
+    Unauthorized:
+      description: 認証が必要（`WWW-Authenticate: Basic` ヘッダー付き）
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   schemas:
     Health:
       type: object
