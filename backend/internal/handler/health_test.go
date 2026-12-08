@@ -21,7 +21,7 @@ func (f fakeStore) CountSubjects(context.Context) (int, error) {
 }
 
 func newTestRouter(s Store) http.Handler {
-	return NewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), s)
+	return NewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), s, BasicAuth{})
 }
 
 func TestHealth(t *testing.T) {

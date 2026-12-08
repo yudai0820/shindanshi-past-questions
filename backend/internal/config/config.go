@@ -12,6 +12,10 @@ type Config struct {
 	Port string
 	// DatabaseURL は Postgres の接続文字列。
 	DatabaseURL string
+	// BasicAuthUser・BasicAuthPassword は Basic 認証の ID とパスワード。
+	// 両方が設定されているときだけ認証を有効にする。
+	BasicAuthUser     string
+	BasicAuthPassword string
 }
 
 // Load は環境変数から設定を読み込む。
@@ -19,6 +23,9 @@ func Load() (Config, error) {
 	cfg := Config{
 		Port:        getenv("PORT", "8080"),
 		DatabaseURL: os.Getenv("DATABASE_URL"),
+
+		BasicAuthUser:     os.Getenv("BASIC_AUTH_USER"),
+		BasicAuthPassword: os.Getenv("BASIC_AUTH_PASSWORD"),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("config: DATABASE_URL is not set")
