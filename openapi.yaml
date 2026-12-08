@@ -37,7 +37,7 @@ components:
       scheme: basic
   responses:
     Unauthorized:
-      description: 認証が必要（`WWW-Authenticate: Basic` ヘッダー付き）
+      description: "認証が必要（WWW-Authenticate ヘッダー付き）"
       headers:
         WWW-Authenticate:
           schema:
