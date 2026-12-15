@@ -17,6 +17,7 @@ import {
   selectChoice,
   summarize,
 } from "./practice";
+import { saveAnswer } from "./api";
 import { questionTitle } from "./convert";
 import type { Exam1Session } from "./types";
 
@@ -67,9 +68,13 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
   const choose = useCallback(
     (choice: number) => {
       if (!question) return;
-      setState((s) => selectChoice(s, choice, question.choices.length));
+      const next = selectChoice(state, choice, question.choices.length);
+      if (next === state) return;
+      setState(next);
+      // 保存の失敗は正誤表示を止めない
+      void saveAnswer(question.id, question.choices[choice].label);
     },
-    [question],
+    [question, state],
   );
   const next = useCallback(() => setState((s) => nextQuestion(s)), []);
 
