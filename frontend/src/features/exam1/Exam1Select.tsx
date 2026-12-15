@@ -42,14 +42,18 @@ function YearList({ subjectId }: { subjectId: number }) {
   );
 }
 
-export function Exam1Select() {
-  const [subjectId, setSubjectId] = useState<number | null>(null);
+export function Exam1Select({
+  initialSubjectId = null,
+}: {
+  initialSubjectId?: number | null;
+}) {
+  const [subjectId, setSubjectId] = useState<number | null>(initialSubjectId);
   const state = useLoad("subjects", getSubjects);
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
       <header className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">中小企業診断士 第1次試験</p>
+        <p className="text-sm text-muted-foreground">中小企業診断士試験対策 1次試験</p>
         <h1 className="text-2xl font-bold">過去問を解く</h1>
         <p className="text-muted-foreground">科目と年度を選んでください。</p>
       </header>

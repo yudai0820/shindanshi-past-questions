@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: 診断士 過去問トレーニング API
+  title: 中小企業診断士試験対策 API
   version: 0.1.0
   description: |
-    中小企業診断士 第1次試験の過去問アプリの API。
+    中小企業診断士試験対策アプリ（1次の過去問演習・2次の記述解答の AI 採点）の API。
     このファイルを仕様の正とし、フロントエンド（TypeScript）とバックエンド（Go）の型を生成する。
 servers:
   - url: /api
