@@ -266,7 +266,7 @@ flowchart LR
 公式サイト（日本中小企業診断士協会連合会）の問題 PDF と正解 PDF から、過去問を取り込む（#4 で技術検証、#27 で実装）。
 
 ```
-問題 PDF・正解 PDF をダウンロード（GitHub Actions）
+問題 PDF・正解 PDF をダウンロード（GitHub Actions。問題は「試験問題」のページ、正解はその年度の「正解と配点」のページ `contents/010_c_/010_c_{r07|h30}_shiken/{R07|H30}_1ji_shiken_kaitou.html` から、科目名を手がかりにリンクを取る：`tools/import/answer_links.py`）
   → pdftotext -layout でテキスト化
   → 問題（第N問・設問N）・本文・選択肢（ア〜オ）と、正解表（問題・設問・正解・配点）を読み取る
   → 検証（選択肢が4〜5個でアから連番、正解の記号が選択肢にある、本文が空でない、正解表に行がある）
