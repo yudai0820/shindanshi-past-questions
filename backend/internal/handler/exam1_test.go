@@ -61,7 +61,7 @@ func TestListQuestions(t *testing.T) {
 				{Label: "ア", Body: "a"}, {Label: "イ", Body: "b"}, {Label: "ウ", Body: "c"},
 				{Label: "エ", Body: "d"}, {Label: "オ", Body: "e"},
 			},
-			AnswerLabel: "オ", HasFigure: true,
+			AnswerLabel: "オ", HasFigure: true, Explanation: "【正解の理由】\n理由",
 		},
 		{ID: "q2", Number: 2, Body: "小問なし", Points: 3, Choices: []store.Choice{{Label: "ア", Body: "a"}}, AnswerLabel: "ア"},
 	}}
@@ -81,6 +81,12 @@ func TestListQuestions(t *testing.T) {
 	q := got.Questions[0]
 	if q.SubNumber == nil || *q.SubNumber != 2 || len(q.Choices) != 5 || q.AnswerLabel != "オ" || !q.HasFigure {
 		t.Errorf("q1 = %+v", q)
+	}
+	if q.Explanation == nil || !strings.Contains(*q.Explanation, "理由") {
+		t.Errorf("q1 explanation = %v", q.Explanation)
+	}
+	if got.Questions[1].Explanation != nil {
+		t.Errorf("q2 explanation should be null")
 	}
 	if got.Questions[1].SubNumber != nil {
 		t.Errorf("q2 sub_number should be null")

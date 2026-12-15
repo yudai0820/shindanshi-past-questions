@@ -33,6 +33,21 @@ describe("toQuestion", () => {
     expect(q.choices).toHaveLength(5);
   });
 
+  it("解説があれば引き継ぎ、無ければ null", () => {
+    const choices = [{ label: "ア", body: "a" }];
+    const withExpl = toQuestion({
+      ...base,
+      choices,
+      answer_label: "ア",
+      explanation: "【正解の理由】\n理由",
+    });
+    expect(withExpl.explanation).toBe("【正解の理由】\n理由");
+    for (const explanation of [null, "", undefined]) {
+      const q = toQuestion({ ...base, choices, answer_label: "ア", explanation });
+      expect(q.explanation).toBeNull();
+    }
+  });
+
   it("正解の記号が選択肢に無ければエラー", () => {
     expect(() =>
       toQuestion({

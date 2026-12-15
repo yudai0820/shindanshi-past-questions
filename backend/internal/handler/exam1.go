@@ -38,6 +38,7 @@ type questionJSON struct {
 	Choices     []choiceJSON `json:"choices"`
 	AnswerLabel string       `json:"answer_label"`
 	HasFigure   bool         `json:"has_figure"`
+	Explanation *string      `json:"explanation"`
 }
 
 // parsePositiveInt は 1 以上の整数だけを受け付ける。
@@ -128,9 +129,15 @@ func toQuestionsJSON(questions []store.Question) []questionJSON {
 		for j, c := range q.Choices {
 			choices[j] = choiceJSON{Label: c.Label, Body: c.Body}
 		}
+		var expl *string
+		if q.Explanation != "" {
+			e := q.Explanation
+			expl = &e
+		}
 		out[i] = questionJSON{
 			ID: q.ID, Number: q.Number, SubNumber: q.SubNumber, Lead: q.Lead, Body: q.Body,
 			Points: q.Points, Choices: choices, AnswerLabel: q.AnswerLabel, HasFigure: q.HasFigure,
+			Explanation: expl,
 		}
 	}
 	return out

@@ -60,7 +60,7 @@ func (s *Store) ListReviewQuestions(ctx context.Context, ownerID string, subject
 		return nil, ErrNotFound
 	}
 	rows, err := s.db.QueryContext(ctx, latestAnswers+`
-SELECT q.id, q.number, q.sub_number, q.lead, q.body, q.points, q.answer_label, q.has_figure,
+SELECT q.id, q.number, q.sub_number, q.lead, q.body, q.points, q.answer_label, q.has_figure, q.explanation,
        c.label, c.body
 FROM questions q
 JOIN latest l ON l.question_id = q.id AND NOT l.is_correct
