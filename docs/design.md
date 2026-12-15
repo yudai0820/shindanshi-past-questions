@@ -428,7 +428,7 @@ erDiagram
 - `all_correct`：公式に「すべての受験者の解答を正解とした」問題
 - `points`：配点（公式の「正解と配点」から）
 - `cases.body` は与件文、`cases.intent` は公式の「出題の趣旨」
-- `cases`・`case_questions`・`essay_answers`・`scorings` はマイグレーション `000003` で作成済み（事例データの投入は別 Issue）。`scorings.prompt_version` は採点プロンプトのバージョン。`essay_answers (owner_id, submitted_at)` のインデックスで1日の回数を数える
+- `cases`・`case_questions`・`essay_answers`・`scorings` はマイグレーション `000004` で作成済み（事例データの投入は別 Issue）。`scorings.prompt_version` は採点プロンプトのバージョン。`essay_answers (owner_id, submitted_at)` のインデックスで1日の回数を数える
 - `scorings.feedback` は観点別評価・講評・改善のヒント（JSON）。`model` と `prompt_version` で「どのモデル・どの採点基準で採点したか」を残す
 - 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`topic_id`・`level`・`explanation`・`image_path`・`all_correct` は後続で追加する
 - 1次の問題データは公式サイトの PDF から取り込みツールで投入する（→ 4.9）。リポジトリには置かない。2次の事例データの扱いは別途決める
@@ -627,7 +627,7 @@ claude/issue-12-… または feature/12-xxx ──PR──▶ main ──自動
 | 2026-12-06 | 2次試験（筆記）の対策を要件に追加し、記述解答を AI で採点する |
 | 2026-12-06 | 1次の過去問は公式サイトから持ってくる |
 | 2026-12-06 | AI は Claude API を使い、月の上限額は10ドル（2026-12-16 に下の決定で OpenAI API に変更） |
-| 2026-12-16 | 2次の AI 採点は OpenAI API を使う（オーナーの残高を使うため。Claude API から変更）。呼び出しは `Scorer` インターフェースで抽象化して提供元を差し替え可能にし、モデルは `OPENAI_MODEL`（既定 `gpt-5-mini`）で切り替える。事例テーブル（`cases`・`case_questions`）と採点テーブル（`essay_answers`・`scorings`）はマイグレーション `000003` で作る（#42） |
+| 2026-12-16 | 2次の AI 採点は OpenAI API を使う（オーナーの残高を使うため。Claude API から変更）。呼び出しは `Scorer` インターフェースで抽象化して提供元を差し替え可能にし、モデルは `OPENAI_MODEL`（既定 `gpt-5-mini`）で切り替える。事例テーブル（`cases`・`case_questions`）と採点テーブル（`essay_answers`・`scorings`）はマイグレーション `000004` で作る（#42） |
 | 2026-12-06 | API は公開される前提で、利用者の区別・利用上限・CSRF 対策・RLS で守る |
 | 2026-12-06 | リポジトリは GitHub。Issue 起票・設計・実装・テスト・修正はエージェントが担い、オーナーは要件定義・デザイン承認・本番での確認と要望出しを担う |
 | 2026-12-07 | 運用を「承認なしマージ・本番のみ」に変更。`main` の保護は PR 必須・CI 成功必須・管理者にも適用で、Approve は必須にしない。必須指摘がなく CI 成功なら計画エージェントがマージして完了をオーナーに連絡する。Vercel のプレビュー環境と Supabase の preview プロジェクトは使わず本番のみ。オーナーはマージ後の本番を見て要望をチャットで伝え、計画エージェントが Issue にして改善する。要件吸い上げからマージ・完了報告までは計画エージェント（claude.ai のチャット）が担い、手元の Claude Code は進行に使わない |
