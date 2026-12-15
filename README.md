@@ -17,7 +17,7 @@
 | [openapi.yaml](openapi.yaml) | API 仕様（正） |
 | [CLAUDE.md](CLAUDE.md) | エージェントが守る開発ルール |
 
-本番 URL は Vercel プロジェクトの Domains（GitHub の Variable `PRODUCTION_URL` と同じ）を参照してください。
+本番：https://shindanshi-past-questions.vercel.app （Basic 認証あり。ID・パスワードはオーナーに確認してください）
 
 ## 技術構成
 
@@ -101,7 +101,7 @@ go -C backend run ./cmd/importer --subject C --year 2026 \
 | `BASIC_AUTH_PASSWORD` | Vercel の環境変数（Production） | アプリ全体の Basic 認証のパスワード（frontend の `src/proxy.ts` と backend の両方で使う） |
 | `MIGRATION_DATABASE_URL` | GitHub の Secret | マイグレーション用の接続（Session pooler、ポート 5432） |
 | `CLAUDE_CODE_OAUTH_TOKEN` | GitHub の Secret | 実装・レビュー・修正エージェント（Claude Code GitHub Actions）の認証 |
-| `PRODUCTION_URL` | GitHub の Variable | 6時間ごとの本番ヘルスチェック（Supabase の自動停止対策） |
+| `PRODUCTION_URL` | GitHub の Variable（任意） | 6時間ごとの本番ヘルスチェック（Supabase の自動停止対策）の接続先。未設定なら本番 URL を使う |
 
 - Claude API のキーは、AI 採点の実装時に Vercel の環境変数に追加します
 - ローカルの `.env` は `.env.example` のダミー値で動きます
