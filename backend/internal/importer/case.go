@@ -1,0 +1,228 @@
+package importer
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+// 2次試験（筆記）の問題 PDF の読み取り。
+// PDF は「1ページ目：注意事項 → 与件文 → 最後のページ：第N問（配点N点）と設問」の構成。
+
+var (
+	reCaseQuestion = regexp.MustCompile(`^[\s\x{3000}]*第[\s\x{3000}]*([０-９0-9]+)[\s\x{3000}]*問[\s\x{3000}]*[（(][\s\x{3000}]*配点[\s\x{3000}]*([０-９0-9]+)[\s\x{3000}]*点[\s\x{3000}]*[）)][\s\x{3000}]*(.*)$`)
+	reCaseSubPts   = regexp.MustCompile(`^[（(][\s\x{3000}]*配点[\s\x{3000}]*([０-９0-9]+)[\s\x{3000}]*点[\s\x{3000}]*[）)]`)
+	reCharLimit    = regexp.MustCompile(`([０-９0-9]+)[\s\x{3000}]*字以内`)
+)
+
+// CaseQuestion は2次の設問。
+type CaseQuestion struct {
+	Number    int
+	SubNumber int // 小問なしは 0
+	Body      string
+	CharLimit int // 「N字以内」が無い（計算問題など）ときは 0
+	Points    int
+}
+
+// Case は2次の事例（与件文と設問）。
+type Case struct {
+	Body      string
+	Questions []CaseQuestion
+}
+
+// ParseCase は2次の問題 PDF のテキスト（pdftotext -layout の出力）から与件文と設問を取り出す。
+func ParseCase(text string) (Case, error) {
+	raw := strings.Split(text, "\n")
+	// 1ページ目（注意事項）を飛ばす：最初の組版フッターの次の行から
+	start := -1
+	for i, l := range raw {
+		if reFooter.MatchString(l) {
+			start = i + 1
+			break
+		}
+	}
+	if start < 0 {
+		return Case{}, fmt.Errorf("parse case: 1ページ目の区切り（フッター）が見つからない")
+	}
+	lines := cleanLines(strings.Join(raw[start:], "\n"))
+
+	qStart := -1
+	for i, l := range lines {
+		if reCaseQuestion.MatchString(l) {
+			qStart = i
+			break
+		}
+	}
+	if qStart < 0 {
+		return Case{}, fmt.Errorf("parse case: 設問（第N問（配点N点））が見つからない")
+	}
+	c := Case{Body: joinParagraphs(lines[:qStart])}
+
+	type qb struct {
+		number, points int
+		lines          []string
+	}
+	var qs []*qb
+	for _, l := range lines[qStart:] {
+		if m := reCaseQuestion.FindStringSubmatch(l); m != nil {
+			qs = append(qs, &qb{number: toInt(m[1]), points: toInt(m[2]), lines: []string{m[3]}})
+			continue
+		}
+		qs[len(qs)-1].lines = append(qs[len(qs)-1].lines, l)
+	}
+
+	for _, q := range qs {
+		type sb struct {
+			sub    int
+			points int
+			lines  []string
+		}
+		var head []string
+		var subs []*sb
+		for _, l := range q.lines {
+			if m := reSub.FindStringSubmatch(l); m != nil {
+				s := &sb{sub: toInt(m[1])}
+				rest := strings.TrimSpace(m[2])
+				if pm := reCaseSubPts.FindStringSubmatch(rest); pm != nil {
+					s.points = toInt(pm[1])
+					rest = strings.TrimSpace(rest[len(pm[0]):])
+				}
+				s.lines = []string{rest}
+				subs = append(subs, s)
+				continue
+			}
+			if len(subs) > 0 {
+				subs[len(subs)-1].lines = append(subs[len(subs)-1].lines, l)
+			} else {
+				head = append(head, l)
+			}
+		}
+		if len(subs) == 0 {
+			body := join(q.lines)
+			c.Questions = append(c.Questions, CaseQuestion{
+				Number: q.number, Body: body, CharLimit: charLimit(body), Points: q.points,
+			})
+			continue
+		}
+		// 小問：共通の前文を各小問の先頭に付ける。配点の書かれていない小問には、
+		// 問題の配点から書かれている分を引いた残りを均等に分ける（端数は最初の対象の小問）
+		lead := join(head)
+		assigned, unassigned := 0, 0
+		for _, s := range subs {
+			assigned += s.points
+			if s.points == 0 {
+				unassigned++
+			}
+		}
+		share, rem := 0, 0
+		if unassigned > 0 && q.points > assigned {
+			share, rem = (q.points-assigned)/unassigned, (q.points-assigned)%unassigned
+		}
+		first := true
+		for _, s := range subs {
+			body := join(s.lines)
+			if lead != "" {
+				body = lead + "\n" + body
+			}
+			pts := s.points
+			if pts == 0 {
+				pts = share
+				if first {
+					pts += rem
+					first = false
+				}
+			}
+			c.Questions = append(c.Questions, CaseQuestion{
+				Number: q.number, SubNumber: s.sub, Body: body, CharLimit: charLimit(join(s.lines)), Points: pts,
+			})
+		}
+	}
+	return c, nil
+}
+
+func charLimit(s string) int {
+	m := reCharLimit.FindAllStringSubmatch(s, -1)
+	if len(m) == 0 {
+		return 0
+	}
+	return toInt(m[len(m)-1][1])
+}
+
+// joinParagraphs は与件文の行をつなぐ。字下げが深い行（段落の書き出し）の前で改行する。
+func joinParagraphs(lines []string) string {
+	indent := func(l string) int {
+		n := 0
+		for _, r := range l {
+			switch r {
+			case ' ':
+				n++
+			case '　':
+				n += 2
+			default:
+				return n
+			}
+		}
+		return n
+	}
+	min := -1
+	for _, l := range lines {
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		if d := indent(l); min < 0 || d < min {
+			min = d
+		}
+	}
+	var b strings.Builder
+	for _, l := range lines {
+		t := strings.TrimSpace(strings.Trim(l, "　"))
+		if t == "" {
+			continue
+		}
+		if b.Len() > 0 && indent(l) > min {
+			b.WriteString("\n")
+		}
+		b.WriteString(t)
+	}
+	return b.String()
+}
+
+// CaseIssue は取り込めない（または要確認の）設問と理由。
+type CaseIssue struct {
+	Number, SubNumber int
+	Reason            string
+}
+
+// ValidateCase は事例を検証し、取り込める設問と、取り込まない設問の理由を返す。
+// 与件文が空・設問が無い場合はエラー。配点合計が100でないときは警告として返す。
+func ValidateCase(c Case) (valid []CaseQuestion, issues []CaseIssue, warnings []string, err error) {
+	if strings.TrimSpace(c.Body) == "" {
+		return nil, nil, nil, fmt.Errorf("validate case: 与件文が空")
+	}
+	if len(c.Questions) == 0 {
+		return nil, nil, nil, fmt.Errorf("validate case: 設問が無い")
+	}
+	seen := map[[2]int]bool{}
+	total := 0
+	for _, q := range c.Questions {
+		key := [2]int{q.Number, q.SubNumber}
+		switch {
+		case seen[key]:
+			issues = append(issues, CaseIssue{q.Number, q.SubNumber, "番号の重複"})
+		case strings.TrimSpace(q.Body) == "":
+			issues = append(issues, CaseIssue{q.Number, q.SubNumber, "設問文が空"})
+		case q.CharLimit <= 0:
+			issues = append(issues, CaseIssue{q.Number, q.SubNumber, "制限字数（N字以内）が無い（計算問題など）"})
+		case q.Points <= 0:
+			issues = append(issues, CaseIssue{q.Number, q.SubNumber, "配点が無い"})
+		default:
+			valid = append(valid, q)
+		}
+		seen[key] = true
+		total += q.Points
+	}
+	if total != 100 {
+		warnings = append(warnings, fmt.Sprintf("配点合計が %d（100 ではない）", total))
+	}
+	return valid, issues, warnings, nil
+}
