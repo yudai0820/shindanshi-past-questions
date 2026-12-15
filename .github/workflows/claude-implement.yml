@@ -63,6 +63,6 @@ jobs:
             仕様があいまいで判断できない点や、受け入れ条件を満たせない理由がある場合は、
             推測で進めずに Issue にコメントで質問して終了してください。
           claude_args: |
-            --max-turns 80
+            --max-turns 150
             --permission-mode default
             --allowedTools "Edit,Write,Read,Glob,Grep,Bash(go -C backend vet ./...),Bash(go -C backend test *),Bash(go -C backend build *),Bash(go -C backend mod tidy),Bash(gofmt *),Bash(npm --prefix frontend *),Bash(npm view *),Bash(npm --prefix frontend run lint),Bash(npm --prefix frontend run typecheck),Bash(npm --prefix frontend run build),Bash(npx shadcn@latest *),Bash(git status),Bash(git diff *),Bash(git log *),Bash(git switch *),Bash(git checkout *),Bash(git add *),Bash(git commit *),Bash(git push *),Bash(gh issue view *),Bash(gh issue comment *),Bash(gh pr create *),Bash(gh pr view *)"
