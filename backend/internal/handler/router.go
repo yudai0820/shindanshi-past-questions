@@ -42,6 +42,8 @@ func NewRouter(logger *slog.Logger, store Store, auth BasicAuth, essay Essay) ht
 	mux.HandleFunc("GET /api/cases/{caseId}", h.getCase)
 	mux.HandleFunc("POST /api/essay-answers", h.createEssayAnswer)
 	mux.HandleFunc("GET /api/me/usage", h.getMyUsage)
+	mux.HandleFunc("GET /api/me/essay-answers", h.listMyEssayAnswers)
+	mux.HandleFunc("GET /api/me/essay-answers/{id}", h.getMyEssayAnswer)
 	mux.HandleFunc("/", h.notFound)
 
 	return logRequests(logger, requireBasicAuth(auth, mux))

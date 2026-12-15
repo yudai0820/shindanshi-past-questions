@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLoad } from "../exam1/useLoad";
 import { getMyStats } from "./api";
+import { EssayHistoryList } from "./EssayHistoryList";
 import { accuracyRate, hasNoAnswers, isBelowCutoff } from "./stats";
 
 export function MyStats() {
@@ -87,6 +88,8 @@ export function MyStats() {
           })}
         </ul>
       )}
+
+      <EssayHistoryList />
     </main>
   );
 }

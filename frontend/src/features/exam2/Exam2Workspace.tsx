@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -21,14 +20,9 @@ import {
   startScoring,
   type QuestionState,
 } from "./state";
-import type { CaseData, Rating, Usage } from "./types";
+import { ScoringResultCard } from "./ScoringResultCard";
+import type { CaseData, Usage } from "./types";
 import { consumeOne, exhausted, remainingText, scoreAvailability } from "./usage";
-
-const RATING_VIEW: Record<Rating, { mark: string; text: string; className: string }> = {
-  good: { mark: "◎", text: "良い", className: "bg-success-soft text-success" },
-  fair: { mark: "○", text: "おおむね良い", className: "bg-accent text-accent-foreground" },
-  poor: { mark: "△", text: "要改善", className: "bg-incorrect-soft text-incorrect" },
-};
 
 type PanelTab = "passage" | "question";
 
@@ -232,58 +226,7 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
 
           {state.phase === "result" && (
             <>
-              <Card aria-label="採点結果" className="border-2 border-primary">
-                <CardContent className="flex flex-col gap-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex flex-col gap-1">
-                      <span className="text-sm font-bold text-primary">AI 採点結果</span>
-                      <span className="text-2xl font-bold">
-                        {state.result.score}
-                        <span className="text-base text-muted-foreground">
-                          {" "}
-                          / {state.result.maxScore}点
-                        </span>
-                      </span>
-                    </div>
-                    <Badge variant="outline">参考評価</Badge>
-                  </div>
-                  <Progress value={state.result.score} max={state.result.maxScore} aria-label="得点" />
-
-                  <div className="flex flex-col gap-2">
-                    <h3 className="text-base font-semibold">観点別の評価</h3>
-                    <ul className="flex flex-col">
-                      {state.result.criteria.map((c) => {
-                        const v = RATING_VIEW[c.rating];
-                        return (
-                          <li
-                            key={c.label}
-                            className="flex min-h-11 items-center justify-between gap-2 border-t border-border"
-                          >
-                            <span className="text-sm">{c.label}</span>
-                            <span className={cn("rounded-md px-2 py-1 text-sm font-bold", v.className)}>
-                              {v.mark} {v.text}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <h3 className="text-base font-semibold">講評</h3>
-                    <p className="text-base leading-8">{state.result.comment}</p>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <h3 className="text-base font-semibold">改善のヒント</h3>
-                    <ul className="list-disc pl-5 text-base leading-8">
-                      {state.result.hints.map((h) => (
-                        <li key={h}>{h}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </CardContent>
-              </Card>
+              <ScoringResultCard result={state.result} />
 
               <p
                 role="note"

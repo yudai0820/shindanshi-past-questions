@@ -327,6 +327,59 @@ paths:
                 $ref: "#/components/schemas/Usage"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /me/essay-answers:
+    get:
+      operationId: listMyEssayAnswers
+      summary: 自分の2次の解答と採点結果の一覧（新しい順）
+      description: |
+        ゲストID（HttpOnly Cookie `guest_id`）の解答だけを返す。Cookie がなければ空の一覧。
+        採点が完了していない解答（採点に失敗したもの）は含めない。解答の本文は詳細で返す。
+      tags: [exam2]
+      responses:
+        "200":
+          description: 解答の一覧
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [answers]
+                properties:
+                  answers:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EssayAnswerSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /me/essay-answers/{id}:
+    get:
+      operationId: getMyEssayAnswer
+      summary: 自分の2次の解答1件と採点結果
+      description: 自分のもの以外、存在しないもの、採点が完了していないものは 404。
+      tags: [exam2]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: 解答と採点結果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EssayAnswerDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: 解答が存在しない、または自分のものではない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     basicAuth:
@@ -531,6 +584,48 @@ components:
           description: 改善のヒント
           items:
             type: string
+    EssayAnswerSummary:
+      type: object
+      required: [id, year, caseNumber, caseTitle, questionNumber, questionSubNumber, score, maxScore, submittedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        year:
+          type: integer
+        caseNumber:
+          type: integer
+          description: 事例の番号（1〜4）
+        caseTitle:
+          type: string
+        questionNumber:
+          type: integer
+        questionSubNumber:
+          type: integer
+          nullable: true
+        score:
+          type: integer
+        maxScore:
+          type: integer
+        submittedAt:
+          type: string
+          format: date-time
+    EssayAnswerDetail:
+      allOf:
+        - $ref: "#/components/schemas/EssayAnswerSummary"
+        - type: object
+          required: [questionBody, charLimit, body, result]
+          properties:
+            questionBody:
+              type: string
+              description: 設問の本文
+            charLimit:
+              type: integer
+            body:
+              type: string
+              description: 提出した解答
+            result:
+              $ref: "#/components/schemas/ScoringResult"
     Usage:
       type: object
       required: [remainingToday, limitPerDay]

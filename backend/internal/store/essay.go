@@ -108,3 +108,87 @@ VALUES ($1::uuid, $2, $3, $4, $5, $6::jsonb)`, essayAnswerID, model, promptVersi
 	}
 	return nil
 }
+
+// EssayHistoryItem は採点履歴の1件。
+type EssayHistoryItem struct {
+	ID          string
+	Year        int
+	CaseNumber  int
+	CaseTitle   string
+	QuestionNum int
+	SubNumber   *int
+	Score       int
+	MaxScore    int
+	SubmittedAt time.Time
+}
+
+// EssayHistoryDetail は採点履歴の詳細。Feedback は観点別評価・講評・ヒントの JSON。
+type EssayHistoryDetail struct {
+	EssayHistoryItem
+	QuestionBody string
+	CharLimit    int
+	Body         string
+	Feedback     []byte
+}
+
+const essayHistorySelect = `
+SELECT ea.id, c.year, c.number, c.title, cq.number, cq.sub_number, sc.score, sc.max_score, ea.submitted_at`
+
+const essayHistoryFrom = `
+FROM essay_answers ea
+JOIN scorings sc ON sc.essay_answer_id = ea.id
+JOIN case_questions cq ON cq.id = ea.case_question_id
+JOIN cases c ON c.id = cq.case_id`
+
+func scanEssayHistoryItem(sc interface{ Scan(...any) error }, extra ...any) (EssayHistoryItem, error) {
+	var it EssayHistoryItem
+	var sub sql.NullInt64
+	dest := append([]any{&it.ID, &it.Year, &it.CaseNumber, &it.CaseTitle, &it.QuestionNum, &sub, &it.Score, &it.MaxScore, &it.SubmittedAt}, extra...)
+	if err := sc.Scan(dest...); err != nil {
+		return EssayHistoryItem{}, err
+	}
+	if sub.Valid {
+		v := int(sub.Int64)
+		it.SubNumber = &v
+	}
+	return it, nil
+}
+
+// ListEssayHistory は ownerID の採点済みの解答を新しい順に返す。
+func (s *Store) ListEssayHistory(ctx context.Context, ownerID string) ([]EssayHistoryItem, error) {
+	rows, err := s.db.QueryContext(ctx, essayHistorySelect+essayHistoryFrom+`
+WHERE ea.owner_id = $1::uuid
+ORDER BY ea.submitted_at DESC, ea.id`, ownerID)
+	if err != nil {
+		return nil, fmt.Errorf("store: list essay history: %w", err)
+	}
+	defer rows.Close()
+	items := []EssayHistoryItem{}
+	for rows.Next() {
+		it, err := scanEssayHistoryItem(rows)
+		if err != nil {
+			return nil, fmt.Errorf("store: scan essay history: %w", err)
+		}
+		items = append(items, it)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: list essay history: %w", err)
+	}
+	return items, nil
+}
+
+// GetEssayHistory は ownerID の解答1件を返す。他人のもの・存在しないものは ErrNotFound。
+func (s *Store) GetEssayHistory(ctx context.Context, ownerID, id string) (EssayHistoryDetail, error) {
+	var d EssayHistoryDetail
+	row := s.db.QueryRowContext(ctx, essayHistorySelect+`, cq.body, cq.char_limit, ea.body, sc.feedback`+essayHistoryFrom+`
+WHERE ea.id = $1::uuid AND ea.owner_id = $2::uuid`, id, ownerID)
+	it, err := scanEssayHistoryItem(row, &d.QuestionBody, &d.CharLimit, &d.Body, &d.Feedback)
+	if errors.Is(err, sql.ErrNoRows) {
+		return EssayHistoryDetail{}, ErrNotFound
+	}
+	if err != nil {
+		return EssayHistoryDetail{}, fmt.Errorf("store: get essay history: %w", err)
+	}
+	d.EssayHistoryItem = it
+	return d, nil
+}
