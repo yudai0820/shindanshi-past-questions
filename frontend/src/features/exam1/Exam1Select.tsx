@@ -6,7 +6,7 @@ import type { Subject, YearSummary } from "./types";
 // スマホファースト：科目一覧（/exam1）と年度一覧（/exam1/[subjectId]）を別の画面にする。
 // PC でも同じレイアウトを中央に表示する。科目と年度はサーバーで取得済みのものを受け取る。
 
-function SubjectGrid({
+export function SubjectGrid({
   subjects,
   yearsBySubject,
 }: {
