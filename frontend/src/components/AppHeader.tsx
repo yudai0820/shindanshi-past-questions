@@ -8,7 +8,7 @@ import { isCurrent } from "@/lib/nav";
 const NAV_ITEMS = [
   { href: "/exam1", label: "1次試験" },
   { href: "/exam2", label: "2次試験" },
-  { href: "/history", label: "学習履歴" },
+  { href: "/me", label: "学習履歴" },
 ];
 
 export function AppHeader() {
@@ -20,7 +20,7 @@ export function AppHeader() {
           href="/"
           className="flex min-h-11 items-center text-base font-bold text-foreground"
         >
-          診断士 過去問トレーニング
+          中小企業診断士試験対策
         </Link>
         <nav aria-label="メイン" className="flex flex-wrap gap-x-6">
           {NAV_ITEMS.map((item) => {
