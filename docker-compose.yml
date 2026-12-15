@@ -56,6 +56,8 @@ services:
     environment:
       # next.config.ts の開発用 rewrites が /api/* をここへ転送する
       API_BASE_URL: "http://backend:8080"
+      # サーバーコンポーネントから backend を呼ぶ（本番は Vercel の service binding が注入）
+      BACKEND_URL: "http://backend:8080"
       WATCHPACK_POLLING: "true"
     depends_on:
       - backend

@@ -139,7 +139,12 @@ flowchart LR
   - フロントとバックエンドが**同時にデプロイ・同時にロールバック**される
   - 同一ドメインなので CORS 設定が不要（参考リポジトリの `rewrites` と同じ効果）
   - Go のサービスには `/api/health` のように**元のパスのまま**リクエストが届く
-- ブラウザからの API 呼び出しは同一オリジンの `/api/*`。Server Components から呼ぶ必要が出たら、Services の**バインディング**で内部 URL を注入する
+- **データの取得方式**
+  - 変わらないデータ（科目・年度・1次の問題）は、Next.js のサーバーコンポーネントが backend から取得し（`"use cache"` + `cacheLife("hours")` で約 1 時間キャッシュ）、props で表示用コンポーネントに渡す。画面を開いた時点で表示済みになり、「読み込み中」は出ない。再取り込み後は時間経過で反映される
+  - サーバーから backend へは、`vercel.json` の frontend に設定した Services の**バインディング**（`BACKEND_URL`）の URL に `/api/...` をつないで呼ぶ。ローカルは `BACKEND_URL` 未設定なら `http://localhost:8080`（docker-compose は `http://backend:8080`）
+  - backend は Basic 認証を確認するため、サーバーからの呼び出しには `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD`（両方設定時のみ）の Authorization ヘッダーを付ける。`server-only` でクライアントに渡らないようにする。取得関数は `src/features/<機能>/server.ts` にまとめる
+  - ビルド時は backend に繋がらないため、取得はリクエスト時（`connection()`）から始める
+  - 利用者ごとのデータ（`/api/me/*`・解答の送信・採点）は、ブラウザから同一オリジンの `/api/*` を呼ぶ。1次の解答の送信はバックグラウンドで行い、正誤は送信を待たずに表示する（失敗時だけ控えめに表示）
 - 問題文中の図表画像は静的コンテンツなので `frontend/public/questions/` に置く（ストレージサービス不要）
 
 ### 4.2 ローカル開発構成

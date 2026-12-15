@@ -1,8 +1,12 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { Exam1PracticeLoader } from "@/features/exam1/Exam1PracticeLoader";
+import { buttonVariants } from "@/components/ui/button";
+import { Exam1Practice } from "@/features/exam1/Exam1Practice";
+import { getExam1Session } from "@/features/exam1/server";
+import { cn } from "@/lib/utils";
 
-async function PracticeLoader({
+async function Practice({
   params,
 }: {
   params: PageProps<"/exam1/[subjectId]/[year]">["params"];
@@ -10,10 +14,23 @@ async function PracticeLoader({
   const { subjectId, year } = await params;
   // 数字だけの文字列のみ受け付ける
   if (!/^\d+$/.test(subjectId) || !/^\d+$/.test(year)) notFound();
-  // 問題はブラウザから API で取得する（存在しない科目・年度は 404）
-  return (
-    <Exam1PracticeLoader subjectId={Number(subjectId)} year={Number(year)} />
-  );
+
+  // 問題はサーバーで取得（キャッシュ）して props で渡す。存在しない科目・年度は 404
+  let session;
+  try {
+    session = await getExam1Session(Number(subjectId), Number(year));
+  } catch {
+    return (
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 py-8 sm:px-6">
+        <p role="alert">問題を取得できませんでした。時間をおいてやり直してください。</p>
+        <Link href="/exam1" className={cn(buttonVariants({ size: "lg" }))}>
+          科目・年度の選択へ戻る
+        </Link>
+      </main>
+    );
+  }
+  if (session === null || session.questions.length === 0) notFound();
+  return <Exam1Practice session={session} />;
 }
 
 export default function Exam1PracticePage({
@@ -21,7 +38,7 @@ export default function Exam1PracticePage({
 }: PageProps<"/exam1/[subjectId]/[year]">) {
   return (
     <Suspense fallback={null}>
-      <PracticeLoader params={params} />
+      <Practice params={params} />
     </Suspense>
   );
 }
