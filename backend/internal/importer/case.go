@@ -148,43 +148,92 @@ func charLimit(s string) int {
 	return toInt(m[len(m)-1][1])
 }
 
-// joinParagraphs は与件文の行をつなぐ。字下げが深い行（段落の書き出し）の前で改行する。
+// joinParagraphs は与件文の行をつなぐ。
+// PDF のレイアウトのずれで行ごとに字下げが少し違うため、最も多い字下げ（本文の基準）より深く、
+// かつ直前の行が文の終わり（。」）で終わっている行だけを段落の書き出しとみなして改行する。
+// ふりがな（ルビ）だけの行は取り除く。ルビは漢字の上に置かれるため、本文の基準より大きく字下げされた行だけを対象にする
+// （折り返しでひらがなだけになった本文の行を消さないため）。
 func joinParagraphs(lines []string) string {
-	indent := func(l string) int {
-		n := 0
-		for _, r := range l {
-			switch r {
-			case ' ':
-				n++
-			case '　':
-				n += 2
-			default:
-				return n
-			}
-		}
-		return n
-	}
-	min := -1
+	var nonEmpty []string
 	for _, l := range lines {
-		if strings.TrimSpace(l) == "" {
+		if strings.TrimSpace(strings.Trim(l, "　")) != "" {
+			nonEmpty = append(nonEmpty, l)
+		}
+	}
+	base := modeIndent(nonEmpty)
+	var kept []string
+	for _, l := range nonEmpty {
+		t := strings.TrimSpace(strings.Trim(l, "　"))
+		if isRubyLine(t) && indentWidth(l) >= base+rubyMinExtraIndent {
 			continue
 		}
-		if d := indent(l); min < 0 || d < min {
-			min = d
-		}
+		kept = append(kept, l)
 	}
 	var b strings.Builder
-	for _, l := range lines {
+	prevEnd := true
+	for _, l := range kept {
 		t := strings.TrimSpace(strings.Trim(l, "　"))
-		if t == "" {
-			continue
-		}
-		if b.Len() > 0 && indent(l) > min {
+		if b.Len() > 0 && prevEnd && indentWidth(l) >= base+paragraphMinExtraIndent {
 			b.WriteString("\n")
 		}
 		b.WriteString(t)
+		prevEnd = strings.HasSuffix(t, "。") || strings.HasSuffix(t, "」") || strings.HasSuffix(t, "）")
 	}
 	return b.String()
+}
+
+// paragraphMinExtraIndent は、段落の書き出しとみなす字下げの深さ（本文の基準との差）。
+// 公式の PDF では、段落の書き出しの全角の字下げが pdftotext -layout で1つ深い字下げになる。
+const paragraphMinExtraIndent = 1
+
+// rubyMinExtraIndent は、ルビの行とみなす字下げの深さ（本文の基準との差）。
+const rubyMinExtraIndent = 4
+
+// indentWidth は行頭の空白の幅（全角の空白は2）。
+func indentWidth(l string) int {
+	n := 0
+	for _, r := range l {
+		switch r {
+		case ' ':
+			n++
+		case '　':
+			n += 2
+		default:
+			return n
+		}
+	}
+	return n
+}
+
+// modeIndent は最も多くの行で使われている字下げの幅（同数なら小さい方）。
+func modeIndent(lines []string) int {
+	count := map[int]int{}
+	for _, l := range lines {
+		count[indentWidth(l)]++
+	}
+	best, bestN := 0, -1
+	for w, n := range count {
+		if n > bestN || (n == bestN && w < best) {
+			best, bestN = w, n
+		}
+	}
+	return best
+}
+
+// isRubyLine は、ふりがな（ルビ）だけの行か。ひらがな・カタカナと空白だけで、文字数が少なく、句読点がない行をルビとみなす。
+func isRubyLine(t string) bool {
+	n := 0
+	for _, r := range t {
+		switch {
+		case r == ' ' || r == '　':
+			continue
+		case (r >= 'ぁ' && r <= 'ゖ') || (r >= 'ァ' && r <= 'ヺ') || r == 'ー':
+			n++
+		default:
+			return false
+		}
+	}
+	return n > 0 && n <= 8
 }
 
 // CaseIssue は取り込めない（または要確認の）設問と理由。

@@ -113,3 +113,50 @@ func TestParseCaseErrors(t *testing.T) {
 		t.Error("設問がないのにエラーにならない")
 	}
 }
+
+func TestJoinParagraphs(t *testing.T) {
+	// 架空の与件文。レイアウトのずれで字下げが1つずれた行・ルビだけの行・段落の書き出しを含む
+	lines := []string{
+		"   　Ａ社は架空の町で菓子を作る会社であり、土産",
+		"  品や贈答品を扱う。",
+		"                へい たん",
+		"   　社長は物流の兵站を見直したいと考えて",
+		"  いる。従業員は20名である。",
+		"  創業は100年前",
+		"   である。",
+	}
+	got := joinParagraphs(lines)
+	want := "Ａ社は架空の町で菓子を作る会社であり、土産品や贈答品を扱う。\n社長は物流の兵站を見直したいと考えている。従業員は20名である。創業は100年前である。"
+	if got != want {
+		t.Errorf("\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestIsRubyLine(t *testing.T) {
+	for _, s := range []string{"へい たん", "しょう ゆ", "おけ", "ぜい じゃく"} {
+		if !isRubyLine(s) {
+			t.Errorf("%q をルビとみなさない", s)
+		}
+	}
+	for _, s := range []string{"た。", "Ａ社は", "ことになったのである", ""} {
+		if isRubyLine(s) {
+			t.Errorf("%q をルビとみなした", s)
+		}
+	}
+}
+
+func TestJoinParagraphsKeepsHiraganaOnlyWrappedLine(t *testing.T) {
+	// 折り返しでひらがなだけになった本文の行（字下げは本文と同じ）は消さない。
+	// 字下げが深くても、直前の行が文の途中で終わっていれば段落を分けない
+	lines := []string{
+		"  Ａ社は新しい商品を開発",
+		"  していきたい",
+		"  と考えている。社長は",
+		"   地元の出身である。",
+	}
+	got := joinParagraphs(lines)
+	want := "Ａ社は新しい商品を開発していきたいと考えている。社長は地元の出身である。"
+	if got != want {
+		t.Errorf("\n got %q\nwant %q", got, want)
+	}
+}

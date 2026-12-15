@@ -16,6 +16,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 
 	"github.com/yudai0820/shindanshi-past-questions/backend/internal/importer"
 	"github.com/yudai0820/shindanshi-past-questions/backend/internal/store"
@@ -108,7 +109,7 @@ func run(ctx context.Context, args []string, d deps) error {
 	}
 
 	fmt.Fprintf(d.out, "%s / %d 年度\n", meta.title, *year)
-	fmt.Fprintf(d.out, "与件文: %d 字 / 設問: %d（取り込み対象 %d）\n", len([]rune(c.Body)), len(c.Questions), len(valid))
+	fmt.Fprintf(d.out, "与件文: %d 字・%d 段落 / 設問: %d（取り込み対象 %d）\n", len([]rune(c.Body)), strings.Count(c.Body, "\n")+1, len(c.Questions), len(valid))
 	for _, q := range c.Questions {
 		sub := "-"
 		if q.SubNumber > 0 {
