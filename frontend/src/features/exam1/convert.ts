@@ -13,6 +13,7 @@ export type ApiQuestion = {
   choices: { label: string; body: string }[];
   answer_label: string;
   has_figure: boolean;
+  explanation?: string | null;
 };
 
 /** 西暦を和暦の年度表記にする。例：2026 → 令和8年度 */
@@ -56,6 +57,7 @@ export function toQuestion(q: ApiQuestion): Question {
     choices: q.choices,
     correctIndex,
     hasFigure: q.has_figure,
+    explanation: q.explanation ? q.explanation : null,
   };
 }
 

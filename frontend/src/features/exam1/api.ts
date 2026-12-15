@@ -1,15 +1,7 @@
-// 1次の過去問の取得は、このファイルの関数にまとめる。
-// ブラウザから同一オリジンの /api/* を呼ぶ。問題文はログに出さない。
-import {
-  toQuestion,
-  toSubject,
-  toYearSummary,
-  yearLabel,
-  type ApiQuestion,
-  type ApiSubject,
-  type ApiYear,
-} from "./convert";
-import type { Exam1Session, Subject, YearSummary } from "./types";
+// ブラウザから同一オリジンの /api/* を呼ぶ関数（解答の保存・利用者ごとのデータ用）。
+// 変わらないデータ（科目・年度・問題）のサーバー側の取得は server.ts にある。
+import { toSubject, type ApiSubject } from "./convert";
+import type { Subject } from "./types";
 
 /**
  * 解答を履歴として保存する。保存に失敗しても正誤表示は止めないため、例外は投げず、
@@ -54,43 +46,8 @@ export async function getJSON<T>(path: string): Promise<T | null> {
   }
 }
 
+/** 学習履歴の解き直しで科目名を引くために使う（ブラウザから取得）。 */
 export async function getSubjects(): Promise<Subject[]> {
   const data = await getJSON<{ subjects: ApiSubject[] }>("/api/subjects");
   return (data?.subjects ?? []).map(toSubject);
-}
-
-/** 科目の年度一覧。科目が存在しなければ null。 */
-export async function getYears(
-  subjectId: number,
-): Promise<YearSummary[] | null> {
-  const data = await getJSON<{ years: ApiYear[] }>(
-    `/api/subjects/${subjectId}/years`,
-  );
-  return data ? data.years.map(toYearSummary) : null;
-}
-
-/** 問題演習の問題セットを取得する。存在しない科目・年度は null。 */
-export async function getExam1Session(
-  subjectId: number,
-  year: number,
-): Promise<Exam1Session | null> {
-  const [subjects, data] = await Promise.all([
-    getSubjects(),
-    getJSON<{ questions: ApiQuestion[] }>(
-      `/api/subjects/${subjectId}/years/${year}/questions`,
-    ),
-  ]);
-  const subject = subjects.find((s) => s.id === subjectId);
-  if (!data || !subject) return null;
-  try {
-    return {
-      subjectId,
-      subjectName: subject.name,
-      year,
-      yearLabel: yearLabel(year),
-      questions: data.questions.map(toQuestion),
-    };
-  } catch {
-    throw new ApiError("問題データが不正です");
-  }
 }

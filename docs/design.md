@@ -139,7 +139,12 @@ flowchart LR
   - フロントとバックエンドが**同時にデプロイ・同時にロールバック**される
   - 同一ドメインなので CORS 設定が不要（参考リポジトリの `rewrites` と同じ効果）
   - Go のサービスには `/api/health` のように**元のパスのまま**リクエストが届く
-- ブラウザからの API 呼び出しは同一オリジンの `/api/*`。Server Components から呼ぶ必要が出たら、Services の**バインディング**で内部 URL を注入する
+- **データの取得方式**
+  - 変わらないデータ（科目・年度・1次の問題）は、Next.js のサーバーコンポーネントが backend から取得し（`"use cache"` + `cacheLife("hours")` で約 1 時間キャッシュ）、props で表示用コンポーネントに渡す。画面を開いた時点で表示済みになり、「読み込み中」は出ない。再取り込み後は時間経過で反映される
+  - サーバーから backend へは、`vercel.json` の frontend に設定した Services の**バインディング**（`BACKEND_URL`）の URL に `/api/...` をつないで呼ぶ。ローカルは `BACKEND_URL` 未設定なら `http://localhost:8080`（docker-compose は `http://backend:8080`）
+  - backend は Basic 認証を確認するため、サーバーからの呼び出しには `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD`（両方設定時のみ）の Authorization ヘッダーを付ける。`server-only` でクライアントに渡らないようにする。取得関数は `src/features/<機能>/server.ts` にまとめる
+  - ビルド時は backend に繋がらないため、取得はリクエスト時（`connection()`）から始める
+  - 利用者ごとのデータ（`/api/me/*`・解答の送信・採点）は、ブラウザから同一オリジンの `/api/*` を呼ぶ。1次の解答の送信はバックグラウンドで行い、正誤は送信を待たずに表示する（失敗時だけ控えめに表示）
 - 問題文中の図表画像は静的コンテンツなので `frontend/public/questions/` に置く（ストレージサービス不要）
 
 ### 4.2 ローカル開発構成
@@ -266,7 +271,7 @@ flowchart LR
 公式サイト（日本中小企業診断士協会連合会）の問題 PDF と正解 PDF から、過去問を取り込む（#4 で技術検証、#27 で実装）。
 
 ```
-問題 PDF・正解 PDF をダウンロード（GitHub Actions）
+問題 PDF・正解 PDF をダウンロード（GitHub Actions。問題は「試験問題」のページ、正解はその年度の「正解と配点」のページ `contents/010_c_/010_c_{r07|h30}_shiken/{R07|H30}_1ji_shiken_kaitou.html` から、科目名を手がかりにリンクを取る：`tools/import/answer_links.py`）
   → pdftotext -layout でテキスト化
   → 問題（第N問・設問N）・本文・選択肢（ア〜オ）と、正解表（問題・設問・正解・配点）を読み取る
   → 検証（選択肢が4〜5個でアから連番、正解の記号が選択肢にある、本文が空でない、正解表に行がある）
@@ -276,7 +281,10 @@ flowchart LR
 - ツール：`backend/cmd/importer`（読み取りと検証は `backend/internal/importer`、投入は `internal/store`）
 - **問題データはリポジトリに置かない**（公式サイトの利用条件を確認中のため）。ログ・Issue・PR にも問題文を出さず、件数と照合結果だけを出す
 - 図・グラフは PDF 内で線で描かれていてテキストにならないため、別途画像として取り込む（#29）。選択肢がグラフの問題は現状取り込めない
-- 解説は公式にないため、別途作成する
+- 解説は公式にないため、AI（OpenAI API、既定 `gpt-5.4-mini`。2次の採点と同じ提供元）で作成する（#45）。ツール：`backend/cmd/explainer`（AI の呼び出しは `internal/explain` の `Explainer` インターフェース、保存は `internal/store`）
+  - 解説が未作成（`explanation IS NULL`）の問題だけを対象にするため再実行できる。実行前に件数とトークン・費用の見積もりを表示し、`--dry-run` で見積もりだけ出せる。API の呼び出しが3回続けて失敗したら打ち切る
+  - 「正解の理由」と「正解以外の各選択肢がなぜ誤りか」を作らせ、全選択肢に理由があるか検証してから `【正解の理由】`・`【誤りの選択肢】` の形の文字列で保存する。モデルは `explanation_model`、人の確認済みかは `explanation_reviewed` に持つ
+  - 画面には「AI が作成した解説です」と表示する。本番の実行は GitHub Actions（`explain-questions.yml`、手動実行）で行い、`OPENAI_API_KEY` は GitHub の Secret に置く。図表がある問題（`has_figure`）は図表なしで作るため、抜き取り確認の対象に必ず含める
 - **2次（筆記）の事例**も同じ方式で取り込む（#41）：`backend/cmd/caseimporter`（読み取りと検証は `backend/internal/importer/case.go`）、ワークフロー `import-cases.yml`。PDF は「1ページ目：注意事項 → 与件文 → 最後のページ：第N問（配点N点）と設問」の構成で、制限字数は設問文の「N字以内」から取る。「N字以内」が無い設問（事例Ⅳの計算問題など）は取り込まずにレポートに出す。小問に配点が書かれていない場合は、問題の配点を小問で均等に分ける
 
 ---
@@ -368,6 +376,8 @@ erDiagram
     boolean has_figure
     text source_url
     text explanation
+    text explanation_model
+    boolean explanation_reviewed
     text image_path
     boolean all_correct
     smallint points
@@ -432,7 +442,7 @@ erDiagram
 - `cases.body` は与件文、`cases.intent` は公式の「出題の趣旨」
 - `cases`・`case_questions`・`essay_answers`・`scorings` はマイグレーション `000004` で作成済み（事例データの投入は別 Issue）。`scorings.prompt_version` は採点プロンプトのバージョン。`essay_answers (owner_id, submitted_at)` のインデックスで1日の回数を数える
 - `scorings.feedback` は観点別評価・講評・改善のヒント（JSON）。`model` と `prompt_version` で「どのモデル・どの採点基準で採点したか」を残す
-- 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`topic_id`・`level`・`explanation`・`image_path`・`all_correct` は後続で追加する
+- 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`explanation`・`explanation_model`・`explanation_reviewed` はマイグレーション `000005` で追加済み（問題一覧 API が `explanation` を返す）。`topic_id`・`level`・`image_path`・`all_correct` は後続で追加する
 - 1次の `answers` はマイグレーション `000003` で作成済み（`choice_label`：選んだ選択肢の記号、`is_correct`：保存時に DB の正解で判定した結果。`owner_id, answered_at` にインデックス、RLS 有効）。ゲストID は Cookie `guest_id`（UUID、HttpOnly・Secure・SameSite=Lax、1年）で、`POST /api/answers` の初回呼び出しで発行する
 - 1次の問題データは公式サイトの PDF から取り込みツールで投入する（→ 4.9）。リポジトリには置かない。2次の事例データの扱いは別途決める
 

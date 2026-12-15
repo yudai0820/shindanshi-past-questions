@@ -40,6 +40,8 @@ type Question struct {
 	Choices     []Choice
 	AnswerLabel string
 	HasFigure   bool
+	// Explanation は AI が作成した解説。未作成は空文字。
+	Explanation string
 }
 
 // ListSubjects は科目を表示順に返す。
@@ -95,7 +97,7 @@ func (s *Store) ListYears(ctx context.Context, subjectID int) ([]YearSummary, er
 // ListQuestions は科目・年度の問題を番号・小問の順に返す。問題がなければ ErrNotFound。
 func (s *Store) ListQuestions(ctx context.Context, subjectID, year int) ([]Question, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT q.id, q.number, q.sub_number, q.lead, q.body, q.points, q.answer_label, q.has_figure,
+SELECT q.id, q.number, q.sub_number, q.lead, q.body, q.points, q.answer_label, q.has_figure, q.explanation,
        c.label, c.body
 FROM questions q
 LEFT JOIN choices c ON c.question_id = q.id
@@ -124,9 +126,10 @@ func scanQuestions(rows *sql.Rows) ([]Question, error) {
 		var (
 			q          Question
 			sub        sql.NullInt64
+			expl       sql.NullString
 			label, txt sql.NullString
 		)
-		if err := rows.Scan(&q.ID, &q.Number, &sub, &q.Lead, &q.Body, &q.Points, &q.AnswerLabel, &q.HasFigure, &label, &txt); err != nil {
+		if err := rows.Scan(&q.ID, &q.Number, &sub, &q.Lead, &q.Body, &q.Points, &q.AnswerLabel, &q.HasFigure, &expl, &label, &txt); err != nil {
 			return nil, fmt.Errorf("store: scan question: %w", err)
 		}
 		if n := len(questions); n == 0 || questions[n-1].ID != q.ID {
@@ -134,6 +137,7 @@ func scanQuestions(rows *sql.Rows) ([]Question, error) {
 				v := int(sub.Int64)
 				q.SubNumber = &v
 			}
+			q.Explanation = expl.String
 			q.Choices = []Choice{}
 			questions = append(questions, q)
 		}

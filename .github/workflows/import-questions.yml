@@ -47,17 +47,19 @@ jobs:
           # 問題 PDF：試験問題のページから、その年度のフォルダ（再試験・正誤表は除く）のリンクを取る
           curl -fsSL -o out/mondai.html "$BASE/contents/010_c_/shikenmondai.html"
           grep -oE "attach/test/shikenmondai/1ji${YEAR}/[A-Za-z0-9_-]+\.pdf" out/mondai.html | grep -vi seigohyou | sort -u > out/questions.txt
-          # 正解 PDF：試験のページから「正解と配点」のページを探し、その中の PDF のリンクを取る
-          curl -fsSL -o out/shiken.html "$BASE/contents/007_shiken.html"
-          : > out/answers.txt
-          for page in $(grep -oE 'href="[^"]*1ji_shiken_kaitou[^"]*\.html"' out/shiken.html | sed -E 's/href="//; s/"$//' | sort -u); do
-            curl -fsSL "$BASE/contents/$page" | grep -oE 'attach/test/[^"]*1ji_seikai/[0-9]{4}[A-G]\.pdf' >> out/answers.txt || true
-          done
-          sort -u -o out/answers.txt out/answers.txt
+          # 正解 PDF：その年度の「正解と配点」のページ（令和は r01〜、平成は h19〜）から科目ごとのリンクを取る
+          if [ "$YEAR" -ge 2019 ]; then era=$(printf 'r%02d' $((YEAR - 2018))); else era=$(printf 'h%02d' $((YEAR - 1988))); fi
+          ERA=$(echo "$era" | tr a-z A-Z)
+          page="$BASE/contents/010_c_/010_c_${era}_shiken/${ERA}_1ji_shiken_kaitou.html"
+          echo "正解と配点のページ: $page"
+          curl -fsSL -o out/kaitou.html "$page" || { echo "::error::正解と配点のページが見つからない"; exit 1; }
+          python3 tools/import/answer_links.py out/kaitou.html "$page" > out/answers.txt
+          cat out/answers.txt
+          if grep -qi teisei out/kaitou.html; then echo "::notice::この年度には正解の訂正のお知らせがある（訂正後の PDF が掲載されているか確認する）"; fi
           echo "問題 PDF: $(wc -l < out/questions.txt) 件 / 正解 PDF: $(wc -l < out/answers.txt) 件"
           for k in $(echo "$SUBJECTS" | grep -o .); do
             q=$(grep -iE "/${k}[^/]*\.pdf$" out/questions.txt | head -1 || true)
-            a=$(grep -E "/${YEAR}${k}\.pdf$" out/answers.txt | head -1 || true)
+            a=$(awk -v k="$k" '$1 == k { print $2 }' out/answers.txt | head -1)
             if [ -z "$q" ] || [ -z "$a" ]; then
               echo "::warning::科目 $k：問題 PDF または正解 PDF が見つからない（問題=${q:-なし} 正解=${a:-なし}）"
               continue

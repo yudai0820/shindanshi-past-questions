@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Exam1Subjects } from "@/features/home/Exam1Subjects";
@@ -18,7 +19,10 @@ export default function Home() {
 
         <section className="flex flex-col gap-3">
           <h2 className="font-semibold">1次試験（過去問の演習）</h2>
-          <Exam1Subjects />
+          {/* 科目はサーバーで取得（キャッシュ）して HTML に含める */}
+          <Suspense fallback={null}>
+            <Exam1Subjects />
+          </Suspense>
         </section>
 
         <section className="flex flex-col gap-3">

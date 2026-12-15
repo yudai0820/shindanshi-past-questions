@@ -69,6 +69,7 @@ export function Exam1Practice({
   const { questions } = session;
   const total = questions.length;
   const [state, setState] = useState(() => initialState(total));
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const finished = isFinished(state);
   const question = finished ? null : questions[state.index];
@@ -80,8 +81,10 @@ export function Exam1Practice({
       const next = selectChoice(state, choice, question.choices.length);
       if (next === state) return;
       setState(next);
-      // 保存の失敗は正誤表示を止めない
-      void saveAnswer(question.id, question.choices[choice].label);
+      // 保存はバックグラウンドで行い、正誤表示は待たない。失敗したときだけ控えめに知らせる
+      void saveAnswer(question.id, question.choices[choice].label).then((ok) => {
+        if (!ok) setSaveFailed(true);
+      });
     },
     [question, state],
   );
@@ -309,11 +312,27 @@ export function Exam1Practice({
             <Card className="order-3 lg:col-start-2 lg:row-start-2">
               <CardContent className="flex flex-col gap-2">
                 <h2 className="text-base font-semibold">解説</h2>
-                <p className="text-base leading-relaxed text-muted-foreground">
-                  解説は準備中です
-                </p>
+                {question.explanation ? (
+                  <>
+                    <p className="whitespace-pre-wrap text-base leading-relaxed">
+                      {question.explanation}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      AI が作成した解説です
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-base leading-relaxed text-muted-foreground">
+                    解説は準備中です
+                  </p>
+                )}
               </CardContent>
             </Card>
+            {saveFailed && (
+              <p className="order-3 text-sm text-muted-foreground lg:col-start-2">
+                解答の記録を保存できませんでした（学習履歴に反映されない場合があります）
+              </p>
+            )}
             <div className="fixed inset-x-0 bottom-0 z-10 order-4 border-t border-border bg-card px-4 py-3 lg:static lg:col-start-2 lg:row-start-3 lg:border-0 lg:bg-transparent lg:p-0">
               <Button
                 size="lg"
