@@ -1,14 +1,7 @@
-// 1次の科目・年度の選択画面の状態を決めるロジック。
-import type { Subject } from "./types";
+// 1次の科目・年度の選択画面の表示内容を決めるロジック。
+import type { Subject, YearSummary } from "./types";
 
-export type SelectView = "subjects" | "years";
-
-/** スマホで見せる画面。科目が選ばれていれば年度一覧、なければ科目一覧。 */
-export function mobileView(subjectId: number | null): SelectView {
-  return subjectId === null ? "subjects" : "years";
-}
-
-/** 選択中の科目。一覧にない ID は null。 */
+/** 科目が一覧にあるか。一覧にない ID は null。 */
 export function findSubject(
   subjects: Subject[],
   subjectId: number | null,
@@ -17,5 +10,27 @@ export function findSubject(
   return subjects.find((s) => s.id === subjectId) ?? null;
 }
 
-/** PC 幅の判定（Tailwind の md = 768px）。 */
-export const DESKTOP_QUERY = "(min-width: 768px)";
+/** 本試験の形式（問題数の目安・試験時間）。科目名で引く。 */
+const EXAM_FORMAT: Record<string, { questions: string; minutes: number }> = {
+  "経済学・経済政策": { questions: "25問", minutes: 60 },
+  "財務・会計": { questions: "25問", minutes: 60 },
+  企業経営理論: { questions: "約40問", minutes: 90 },
+  運営管理: { questions: "約40問", minutes: 90 },
+  経営法務: { questions: "25問", minutes: 60 },
+  経営情報システム: { questions: "25問", minutes: 60 },
+  "中小企業経営・政策": { questions: "約40問", minutes: 90 },
+};
+
+/** 科目カードの補足（例：「25問・60分」）。不明な科目は null。 */
+export function examFormatLabel(subjectName: string): string | null {
+  const f = EXAM_FORMAT[subjectName];
+  return f ? `${f.questions}・${f.minutes}分` : null;
+}
+
+/** 収録している問題数（全年度の合計）。取得に失敗した科目は null。 */
+export function totalQuestions(
+  years: YearSummary[] | null | undefined,
+): number | null {
+  if (!years) return null;
+  return years.reduce((sum, y) => sum + y.questionCount, 0);
+}

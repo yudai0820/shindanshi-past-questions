@@ -13,7 +13,7 @@ export async function Exam1SelectLoader({
     data = { subjects, yearsBySubject: await getYearsBySubject(subjects) };
   } catch {
     return (
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+      <main className="mx-auto w-full max-w-md flex-1 px-4 py-6">
         <p role="alert">科目を取得できませんでした。時間をおいてやり直してください。</p>
       </main>
     );
