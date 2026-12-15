@@ -20,6 +20,7 @@ type fakeStore struct {
 	subjectList []store.Subject
 	yearList    []store.YearSummary
 	questions   []store.Question
+	stats       []store.SubjectStats
 
 	key     store.QuestionKey
 	saved   *[]savedAnswer
@@ -54,12 +55,20 @@ func (f fakeStore) SaveAnswer(ctx context.Context, ownerID, questionID, label st
 	return f.saveErr
 }
 
+func (f fakeStore) GetSubjectStats(context.Context, string) ([]store.SubjectStats, error) {
+	return f.stats, f.err
+}
+
+func (f fakeStore) ListReviewQuestions(context.Context, string, int) ([]store.Question, error) {
+	return f.questions, f.err
+}
+
 func (f fakeStore) CountSubjects(context.Context) (int, error) {
 	return f.subjects, f.err
 }
 
 func newTestRouter(s Store) http.Handler {
-	return NewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), s, BasicAuth{})
+	return NewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), s, BasicAuth{}, Essay{})
 }
 
 func TestHealth(t *testing.T) {

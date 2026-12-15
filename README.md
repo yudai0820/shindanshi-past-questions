@@ -3,7 +3,7 @@
 中小企業診断士試験の対策 Web アプリです。アプリ開発講座の卒業制作（提出期限 2027-01-24）。
 
 - **1次試験**：過去問を科目・年度ごとに解き、正誤と解説を確認する
-- **2次試験**：事例の設問に記述で解答し、AI（Claude API）が採点・講評する
+- **2次試験**：事例の設問に記述で解答し、AI（OpenAI API）が採点・講評する
 
 > このドキュメントは、構成や運用の変更に合わせて随時更新します（更新のルールは [CLAUDE.md](CLAUDE.md) の「ドキュメントの更新」）。
 
@@ -29,7 +29,7 @@
 | DB | Postgres（本番：Supabase、ローカル：Docker） |
 | マイグレーション | golang-migrate（本番は、`backend/db/migrations/` を変更した PR を `main` にマージしたときに GitHub Actions で適用） |
 | ホスティング | Vercel（Services で、フロントとバックエンドを1プロジェクト・1ドメインで配信） |
-| AI 採点 | Claude API（バックエンドからのみ呼ぶ） |
+| AI 採点 | OpenAI API（Chat Completions、バックエンドからのみ呼ぶ） |
 | CI・自動化 | GitHub Actions（テスト・lint・型チェック・ビルド、マイグレーション、死活監視、Claude Code による実装・レビュー） |
 
 ```
@@ -99,11 +99,16 @@ go -C backend run ./cmd/importer --subject C --year 2026 \
 | `DATABASE_URL` | Vercel の環境変数（Production） | backend から Supabase への接続（Transaction pooler、ポート 6543） |
 | `BASIC_AUTH_USER` | Vercel の環境変数（Production） | アプリ全体の Basic 認証の ID。`BASIC_AUTH_PASSWORD` と両方が設定されているときだけ認証を有効にする（未設定のローカル開発では認証なし） |
 | `BASIC_AUTH_PASSWORD` | Vercel の環境変数（Production） | アプリ全体の Basic 認証のパスワード（frontend の `src/proxy.ts` と backend の両方で使う） |
+| `OPENAI_API_KEY` | Vercel の環境変数（Production） | 2次の AI 採点で使う OpenAI の API キー。backend だけが読む。未設定なら `POST /api/essay-answers` は 503 を返す |
+| `OPENAI_MODEL` | Vercel の環境変数（任意） | 採点に使うモデル。未設定なら `gpt-5.4-mini` |
+| `SCORING_DAILY_LIMIT_PER_GUEST` | Vercel の環境変数（任意） | ゲストIDごとの1日（日本時間）の採点回数の上限。未設定なら 5 |
+| `SCORING_DAILY_LIMIT_GLOBAL` | Vercel の環境変数（任意） | アプリ全体の1日（日本時間）の採点回数の上限。未設定なら 100 |
 | `MIGRATION_DATABASE_URL` | GitHub の Secret | マイグレーション用の接続（Session pooler、ポート 5432） |
 | `CLAUDE_CODE_OAUTH_TOKEN` | GitHub の Secret | 実装・レビュー・修正エージェント（Claude Code GitHub Actions）の認証 |
 | `PRODUCTION_URL` | GitHub の Variable（任意） | 6時間ごとの本番ヘルスチェック（Supabase の自動停止対策）の接続先。未設定なら本番 URL を使う |
 
-- Claude API のキーは、AI 採点の実装時に Vercel の環境変数に追加します
+- AI 採点には OpenAI API を使います。キーは Vercel の環境変数（Production）に入れ、OpenAI 側でも月の支出上限を設定します
+- ローカルで採点を試すときだけ、`.env` に `OPENAI_API_KEY` を追加します（未設定でも他の API は動きます）
 - ローカルの `.env` は `.env.example` のダミー値で動きます
 
 ## 開発の流れ

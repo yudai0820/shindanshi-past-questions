@@ -144,6 +144,143 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /me/stats:
+    get:
+      operationId: getMyStats
+      summary: 科目ごとの解答数・正答数
+      description: |
+        ゲストID は Cookie（guest_id）からサーバー側で取り出す（Cookie は発行しない）。
+        同じ問題を複数回解いた場合は直近の解答で数える。Cookie がなければ空配列を返す。
+      tags: [exam1]
+      responses:
+        "200":
+          description: 科目の表示順の統計（解答がない科目は 0）
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subjects]
+                properties:
+                  subjects:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SubjectStats"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /me/review:
+    get:
+      operationId: getMyReview
+      summary: 直近の解答が不正解の問題（解き直し用）
+      description: |
+        ゲストID は Cookie（guest_id）からサーバー側で取り出す。年度の新しい順・番号順。
+        該当がない、または Cookie がなければ空配列を返す。
+      tags: [exam1]
+      parameters:
+        - name: subjectId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: 問題（形式は問題取得 API と同じ）
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questions]
+                properties:
+                  questions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Question"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /essay-answers:
+    post:
+      operationId: createEssayAnswer
+      summary: 2次の記述解答を保存し、AI（OpenAI API）で採点した結果を返す
+      description: |
+        利用者はゲストID（HttpOnly Cookie `guest_id`）で区別する。Cookie がなければサーバーが発行する。
+        ゲストIDごとの1日の回数（既定5）とアプリ全体の1日の回数（既定100）に上限がある。
+        採点結果は参考評価。採点観点（ルーブリック）は返さない。
+      tags: [exam2]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEssayAnswerRequest"
+      responses:
+        "201":
+          description: 採点結果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScoringResult"
+        "400":
+          description: ボディが不正（形式不正、空、制限字数の2倍超、設問IDが不正）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Origin が自サイトと一致しない（CSRF 対策）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: 設問が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: ボディが大きすぎる
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: 本日の採点回数の上限に達した（ゲストIDごと、またはアプリ全体）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: AI の採点に失敗した（形式が崩れた場合は1回再試行したあと）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: 採点が未設定（API キーなし）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /me/usage:
+    get:
+      operationId: getMyUsage
+      summary: 本日の残り採点回数を返す
+      tags: [exam2]
+      responses:
+        "200":
+          description: 残り回数
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Usage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     basicAuth:
@@ -248,6 +385,66 @@ components:
         has_figure:
           type: boolean
           description: 図表を含む可能性
+    CreateEssayAnswerRequest:
+      type: object
+      required: [caseQuestionId, body]
+      properties:
+        caseQuestionId:
+          type: string
+          format: uuid
+        body:
+          type: string
+          description: 解答。空は不可、制限字数の2倍まで
+    CriterionResult:
+      type: object
+      required: [key, label, rating, comment]
+      properties:
+        key:
+          type: string
+          enum: [intent, evidence, logic, expression]
+          description: 題意への対応 / 与件文の根拠 / 因果・論理 / 表現・字数
+        label:
+          type: string
+        rating:
+          type: string
+          enum: [good, fair, poor]
+          description: 記号（good=◎、fair=△、poor=×）
+        comment:
+          type: string
+          description: その観点の短い評価の文言
+    ScoringResult:
+      type: object
+      required: [score, maxScore, criteria, comment, hints]
+      properties:
+        score:
+          type: integer
+          minimum: 0
+        maxScore:
+          type: integer
+        criteria:
+          type: array
+          description: 観点別評価。key の4つが1つずつ、この順で入る
+          items:
+            $ref: "#/components/schemas/CriterionResult"
+        comment:
+          type: string
+          description: 講評
+        hints:
+          type: array
+          description: 改善のヒント
+          items:
+            type: string
+    Usage:
+      type: object
+      required: [remainingToday, limitPerDay]
+      properties:
+        remainingToday:
+          type: integer
+          minimum: 0
+          description: 本日あと何回採点できるか（ゲストIDの上限とアプリ全体の上限のうち小さいほう）
+        limitPerDay:
+          type: integer
+          description: ゲストIDごとの1日の上限
     AnswerRequest:
       type: object
       required: [questionId, choiceLabel]
@@ -268,6 +465,20 @@ components:
         answerLabel:
           type: string
           description: 正解の記号
+    SubjectStats:
+      type: object
+      required: [subject_id, name, answered, correct]
+      properties:
+        subject_id:
+          type: integer
+        name:
+          type: string
+        answered:
+          type: integer
+          description: 解答した問題数（問題ごとに直近の解答）
+        correct:
+          type: integer
+          description: そのうち直近の解答が正解の問題数
     Health:
       type: object
       required: [status, database, subjects]
