@@ -53,7 +53,8 @@ jobs:
           page="$BASE/contents/010_c_/010_c_${era}_shiken/${ERA}_1ji_shiken_kaitou.html"
           echo "正解と配点のページ: $page"
           curl -fsSL -o out/kaitou.html "$page" || { echo "::error::正解と配点のページが見つからない"; exit 1; }
-          python3 tools/import/answer_links.py out/kaitou.html > out/answers.txt
+          python3 tools/import/answer_links.py out/kaitou.html "$page" > out/answers.txt
+          cat out/answers.txt
           if grep -qi teisei out/kaitou.html; then echo "::notice::この年度には正解の訂正のお知らせがある（訂正後の PDF が掲載されているか確認する）"; fi
           echo "問題 PDF: $(wc -l < out/questions.txt) 件 / 正解 PDF: $(wc -l < out/answers.txt) 件"
           for k in $(echo "$SUBJECTS" | grep -o .); do

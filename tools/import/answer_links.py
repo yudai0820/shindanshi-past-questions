@@ -1,6 +1,6 @@
 """1次試験の「正解と配点」のページの HTML から、科目ごとの正解 PDF のリンクを取り出す。
 
-使い方: python3 answer_links.py <HTML ファイル>
+使い方: python3 answer_links.py <HTML ファイル> <ページの URL>
 出力: 1行に「科目記号 リンク」（例: "A attach/test/r07/1ji_seikai/2025a.pdf"）
 
 ファイル名は年度によって形式が違う（例: 2025a.pdf、d_v2_20250902.pdf）ため、
@@ -10,6 +10,7 @@
 import html
 import re
 import sys
+from urllib.parse import urljoin, urlparse
 
 # 科目名の手がかりと科目記号（「企業経営理論」と「中小企業経営」を区別するため、長い語で判定する）
 SUBJECTS = [
@@ -24,10 +25,19 @@ SUBJECTS = [
 EXCLUDE = re.compile(r"teisei|annai|seigo", re.I)
 
 
-def main(path: str) -> None:
-    raw = open(path, encoding="utf-8", errors="replace").read()
+def main(path: str, page_url: str) -> None:
+    data = open(path, "rb").read()
+    # ページの文字コードは年度によって違う（UTF-8 / Shift_JIS）
+    for enc in ("utf-8", "cp932", "euc_jp"):
+        try:
+            raw = data.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    else:
+        raw = data.decode("utf-8", errors="replace")
     found: dict[str, str] = {}
-    for m in re.finditer(r'href="([^"]+\.pdf)"', raw, re.I):
+    for m in re.finditer(r"""href\s*=\s*["']([^"']+\.pdf)["']""", raw, re.I):
         href = m.group(1)
         if EXCLUDE.search(href):
             continue
@@ -44,10 +54,13 @@ def main(path: str) -> None:
             continue
         key = best[1]
         if key not in found:  # 同じ科目で複数あれば最初のもの
-            found[key] = re.sub(r"^(https?://[^/]+)?/", "", href)
+            # 絶対 URL・ルートからのパス・相対パス（../）を、ページの URL を基準にサイトのルートからのパスにそろえる
+            found[key] = urlparse(urljoin(page_url, href)).path.lstrip("/")
+    pdfs = len(re.findall(r"\.pdf", raw, re.I))
+    print(f"PDF へのリンク {pdfs} 件 / 科目を判定できた {len(found)} 件", file=sys.stderr)
     for key in sorted(found):
         print(key, found[key])
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2])
