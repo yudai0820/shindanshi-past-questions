@@ -69,3 +69,14 @@ export async function fetchRequiredJSON<T>(
   if (data === null) throw new BackendError("取得に失敗しました（404）");
   return data;
 }
+
+/**
+ * 画面側で取得失敗を捕まえたときに呼ぶ。ビルド中なら例外をそのまま投げ直してビルドを失敗させる
+ * （エラー表示の画面を静的に焼き込まない）。実行時は何もしない（呼び出し側がエラー表示を返す）。
+ */
+export function rethrowDuringBuild(
+  err: unknown,
+  env: DataSourceEnv = process.env,
+): void {
+  if (isBuildPhase(env)) throw err;
+}

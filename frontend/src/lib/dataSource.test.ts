@@ -5,6 +5,7 @@ import {
   fetchRequiredJSON,
   fetchStaticJSON,
   resolveDataSource,
+  rethrowDuringBuild,
 } from "./dataSource";
 
 const build = { NEXT_PHASE: "phase-production-build" };
@@ -45,5 +46,15 @@ describe("fetchStaticJSON / fetchRequiredJSON", () => {
     await expect(fetchRequiredJSON("/api/subjects", env, err500)).rejects.toBeInstanceOf(BackendError);
     const notFound = vi.fn().mockResolvedValue(new Response("", { status: 404 }));
     await expect(fetchRequiredJSON("/api/subjects", env, notFound)).rejects.toBeInstanceOf(BackendError);
+  });
+});
+
+describe("rethrowDuringBuild", () => {
+  it("ビルド中は例外を投げ直す（エラー画面を焼き込まない）", () => {
+    const err = new BackendError("down");
+    expect(() => rethrowDuringBuild(err, build)).toThrow(err);
+  });
+  it("実行時は何もしない", () => {
+    expect(() => rethrowDuringBuild(new Error("down"), {})).not.toThrow();
   });
 });
