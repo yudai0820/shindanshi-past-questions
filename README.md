@@ -100,7 +100,7 @@ go -C backend run ./cmd/importer --subject C --year 2026 \
 | `BASIC_AUTH_USER` | Vercel の環境変数（Production） | アプリ全体の Basic 認証の ID。`BASIC_AUTH_PASSWORD` と両方が設定されているときだけ認証を有効にする（未設定のローカル開発では認証なし） |
 | `BASIC_AUTH_PASSWORD` | Vercel の環境変数（Production） | アプリ全体の Basic 認証のパスワード（frontend の `src/proxy.ts` と backend の両方で使う） |
 | `OPENAI_API_KEY` | Vercel の環境変数（Production） | 2次の AI 採点で使う OpenAI の API キー。backend だけが読む。未設定なら `POST /api/essay-answers` は 503 を返す |
-| `OPENAI_MODEL` | Vercel の環境変数（任意） | 採点に使うモデル。未設定なら `gpt-5-mini` |
+| `OPENAI_MODEL` | Vercel の環境変数（任意） | 採点に使うモデル。未設定なら `gpt-5.4-mini` |
 | `SCORING_DAILY_LIMIT_PER_GUEST` | Vercel の環境変数（任意） | ゲストIDごとの1日（日本時間）の採点回数の上限。未設定なら 5 |
 | `SCORING_DAILY_LIMIT_GLOBAL` | Vercel の環境変数（任意） | アプリ全体の1日（日本時間）の採点回数の上限。未設定なら 100 |
 | `MIGRATION_DATABASE_URL` | GitHub の Secret | マイグレーション用の接続（Session pooler、ポート 5432） |

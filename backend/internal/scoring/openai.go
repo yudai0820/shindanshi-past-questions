@@ -17,7 +17,7 @@ import (
 const PromptVersion = "v1"
 
 // DefaultModel は既定のモデル（費用の安い mini クラス）。OPENAI_MODEL で切り替える。
-const DefaultModel = "gpt-5-mini"
+const DefaultModel = "gpt-5.4-mini"
 
 const (
 	defaultBaseURL = "https://api.openai.com/v1"
