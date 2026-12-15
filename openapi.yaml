@@ -201,6 +201,86 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /essay-answers:
+    post:
+      operationId: createEssayAnswer
+      summary: 2次の記述解答を保存し、AI（OpenAI API）で採点した結果を返す
+      description: |
+        利用者はゲストID（HttpOnly Cookie `guest_id`）で区別する。Cookie がなければサーバーが発行する。
+        ゲストIDごとの1日の回数（既定5）とアプリ全体の1日の回数（既定100）に上限がある。
+        採点結果は参考評価。採点観点（ルーブリック）は返さない。
+      tags: [exam2]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEssayAnswerRequest"
+      responses:
+        "201":
+          description: 採点結果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScoringResult"
+        "400":
+          description: ボディが不正（形式不正、空、制限字数の2倍超、設問IDが不正）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Origin が自サイトと一致しない（CSRF 対策）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: 設問が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: ボディが大きすぎる
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: 本日の採点回数の上限に達した（ゲストIDごと、またはアプリ全体）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: AI の採点に失敗した（形式が崩れた場合は1回再試行したあと）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: 採点が未設定（API キーなし）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /me/usage:
+    get:
+      operationId: getMyUsage
+      summary: 本日の残り採点回数を返す
+      tags: [exam2]
+      responses:
+        "200":
+          description: 残り回数
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Usage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     basicAuth:
@@ -305,6 +385,66 @@ components:
         has_figure:
           type: boolean
           description: 図表を含む可能性
+    CreateEssayAnswerRequest:
+      type: object
+      required: [caseQuestionId, body]
+      properties:
+        caseQuestionId:
+          type: string
+          format: uuid
+        body:
+          type: string
+          description: 解答。空は不可、制限字数の2倍まで
+    CriterionResult:
+      type: object
+      required: [key, label, rating, comment]
+      properties:
+        key:
+          type: string
+          enum: [intent, evidence, logic, expression]
+          description: 題意への対応 / 与件文の根拠 / 因果・論理 / 表現・字数
+        label:
+          type: string
+        rating:
+          type: string
+          enum: [good, fair, poor]
+          description: 記号（good=◎、fair=△、poor=×）
+        comment:
+          type: string
+          description: その観点の短い評価の文言
+    ScoringResult:
+      type: object
+      required: [score, maxScore, criteria, comment, hints]
+      properties:
+        score:
+          type: integer
+          minimum: 0
+        maxScore:
+          type: integer
+        criteria:
+          type: array
+          description: 観点別評価。key の4つが1つずつ、この順で入る
+          items:
+            $ref: "#/components/schemas/CriterionResult"
+        comment:
+          type: string
+          description: 講評
+        hints:
+          type: array
+          description: 改善のヒント
+          items:
+            type: string
+    Usage:
+      type: object
+      required: [remainingToday, limitPerDay]
+      properties:
+        remainingToday:
+          type: integer
+          minimum: 0
+          description: 本日あと何回採点できるか（ゲストIDの上限とアプリ全体の上限のうち小さいほう）
+        limitPerDay:
+          type: integer
+          description: ゲストIDごとの1日の上限
     AnswerRequest:
       type: object
       required: [questionId, choiceLabel]

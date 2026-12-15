@@ -23,6 +23,36 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
+	t.Run("採点の設定の既定値と上書き", func(t *testing.T) {
+		t.Setenv("DATABASE_URL", "postgres://example")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.ScoringLimitPerGuest != 5 || cfg.ScoringLimitGlobal != 100 || cfg.OpenAIAPIKey != "" {
+			t.Errorf("defaults = %+v", cfg)
+		}
+		t.Setenv("SCORING_DAILY_LIMIT_PER_GUEST", "3")
+		t.Setenv("SCORING_DAILY_LIMIT_GLOBAL", "20")
+		t.Setenv("OPENAI_API_KEY", "k")
+		t.Setenv("OPENAI_MODEL", "m")
+		cfg, err = Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.ScoringLimitPerGuest != 3 || cfg.ScoringLimitGlobal != 20 || cfg.OpenAIAPIKey != "k" || cfg.OpenAIModel != "m" {
+			t.Errorf("overrides = %+v", cfg)
+		}
+	})
+
+	t.Run("上限が数値でなければエラー", func(t *testing.T) {
+		t.Setenv("DATABASE_URL", "postgres://example")
+		t.Setenv("SCORING_DAILY_LIMIT_GLOBAL", "abc")
+		if _, err := Load(); err == nil {
+			t.Fatal("want error, got nil")
+		}
+	})
+
 	t.Run("PORT が未設定なら 8080", func(t *testing.T) {
 		t.Setenv("DATABASE_URL", "postgres://example")
 		t.Setenv("PORT", "")

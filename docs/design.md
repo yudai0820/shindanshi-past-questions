@@ -130,7 +130,7 @@ flowchart LR
   end
 
   BE -->|トランザクションプーラー :6543| DB[(Supabase Postgres<br>東京リージョン)]
-  BE -->|2次の AI 採点| AI[生成AI API<br>Claude 等]
+  BE -->|2次の AI 採点| AI[生成AI API<br>OpenAI]
   GA[GitHub Actions] -->|main マージ時に migrate up<br>Session プーラー :5432| DB
   GA -->|6時間ごとに /api/health| R
 ```
@@ -175,7 +175,7 @@ flowchart LR
 | DB ドライバ | `pgx` v5（`database/sql` 経由、シンプルプロトコル） | Supabase のトランザクションプーラーで安全に使うため |
 | マイグレーション | `golang-migrate` | 参考リポジトリと同じ。実行は CI と compose に移す |
 | ホスティング | Vercel（Hobby）+ Services | push だけでフロントとバックをまとめてデプロイ |
-| 生成AI | Claude API（Anthropic の Go SDK）を第一候補。モデルは採点精度と費用で選定 | 2次の記述採点。結果は JSON（構造化出力）で受け取り DB に保存 |
+| 生成AI | OpenAI API（Chat Completions を標準 `net/http` で呼ぶ。SDK は使わない）。既定は mini クラス（`gpt-5.4-mini`）、`OPENAI_MODEL` で切り替え。提供元は `Scorer` インターフェースで差し替え可能 | 2次の記述採点。結果は JSON（Structured Outputs）で受け取り DB に保存 |
 | CI・自動化 | GitHub Actions | テスト・lint・型チェック・ビルド・マイグレーション・死活監視、Claude Code による実装・レビュー（→ 10.2） |
 
 ### 4.4 Supabase の構成と自動停止対策
@@ -198,6 +198,9 @@ flowchart LR
   → 点数・観点別評価・講評・改善のヒントを DB に保存して返す
 ```
 
+- **実装**：`backend/internal/scoring`。`Scorer` インターフェースの実装は OpenAI（Chat Completions、`response_format` に JSON Schema を指定）。出力は形式（点数の範囲・4観点の key と順序・評価記号・講評・ヒント）を検証してから保存し、崩れていたら1回だけ再試行、だめなら 502 を返す
+- **利用上限**：ゲストID（Cookie `guest_id`）ごとに1日5回、アプリ全体で1日100回（`SCORING_DAILY_LIMIT_PER_GUEST`・`SCORING_DAILY_LIMIT_GLOBAL`）。「1日」は日本時間の0時区切り。回数は `essay_answers` の件数を DB で数える（サーバーレスでインスタンスがまたがるため）。回数の確認と保存は1つの `INSERT ... SELECT ... WHERE` で行い、同時リクエストでも上限を超えない。採点に失敗した解答も回数に含める（費用の暴走を防ぐため）
+- **プロンプト**：`backend/internal/scoring/prompts/v1.md`。変えたら `PromptVersion` を上げ、`scorings.prompt_version` に残る。解答は `<answer>` タグの中のデータとして扱わせる
 - **API キーはバックエンドだけが持つ**（フロントから AI を直接呼ばない）
 - 採点観点（例：与件の根拠を使っているか、設問の要求に答えているか、因果が明確か、字数内に収まっているか）はプロンプトとして**リポジトリで管理**し、バージョンを採点結果に記録する
 - 同じ解答でも結果がぶれるため、温度を低めに設定し、点数は幅（目安）として表示する
@@ -211,11 +214,11 @@ flowchart LR
 | リスク | 対策 |
 |---|---|
 | 他人の解答履歴を見られる・書き換えられる | ゲストID は推測できない UUID を HttpOnly・Secure・SameSite=Lax の Cookie に保存し、サーバー側で取り出す。ボディやクエリで受け取った ID は使わない。履歴の取得・更新は必ず `owner_id` で絞り込む |
-| AI 採点の連打による API 費用の暴走 | ゲストIDごと・アプリ全体の1日の採点回数に上限（F-25）、解答の最大文字数、Claude Console の月額支出上限（10ドル） |
+| AI 採点の連打による API 費用の暴走 | ゲストIDごと・アプリ全体の1日の採点回数に上限（F-25）、解答の最大文字数、OpenAI 側の月額支出上限（10ドル） |
 | 他サイトから勝手に POST させられる（CSRF） | Cookie は SameSite=Lax。状態を変える API（POST）では `Origin` ヘッダーが自サイトか確認し、`Content-Type: application/json` 以外は拒否する |
 | 巨大なリクエストでの負荷 | `http.MaxBytesReader` でボディサイズを制限、DB 問い合わせにタイムアウト |
 | Supabase の Data API からテーブルを直接読まれる | 全テーブルで RLS を有効化（ポリシーなし＝anon キーでは何も読めない）。アプリはテーブル所有者のロールで接続するので影響しない |
-| 秘密情報の漏えい | DB の接続文字列・Claude API キーは Vercel の環境変数だけに置く。フロントのコード・ログ・エラーレスポンスに出さない |
+| 秘密情報の漏えい | DB の接続文字列・OpenAI API キー（`OPENAI_API_KEY`）は Vercel の環境変数だけに置く。フロントのコード・ログ・エラーレスポンスに出さない |
 | 2次の正解に相当する情報の流出 | 1次の正解は当面、問題一覧と一緒に返す（演習画面の都合。履歴保存の実装時に見直す）。採点観点（ルーブリック）は API で返さない |
 | 過去問データの利用条件の確認が済むまで、関係者以外に使われる | アプリ全体に Basic 認証をかける（一時的な公開制限）。環境変数 `BASIC_AUTH_USER`・`BASIC_AUTH_PASSWORD` の両方が設定されているときだけ有効。画面は frontend の `src/proxy.ts`、`/api/*` は backend の `internal/handler` のミドルウェアでチェックする（Vercel Services では `/api/*` が Next.js を通らないため両方必要）。`/api/health` は死活監視のため除外。比較は定数時間で行い、パスワードをログに出さない。ユーザーの区別には使わない |
 | 大量アクセス・ボット | 必要になったら Vercel Firewall のレート制限・Bot 対策を検討（使えるルールはプランで要確認） |
@@ -236,14 +239,13 @@ flowchart LR
 
 | モデル | 料金（入力 / 出力、100万トークンあたり） | 1回あたり | 10ドルで使える回数 |
 |---|---|---|---|
-| Claude Haiku 5.5 | 0.10 / 0.50 ドル | 約0.0015ドル | 約6,500回 |
-| Claude Sonnet 5.5 | 2 / 10 ドル | 約0.03ドル | 約330回 |
-| Claude Opus 5.5 | 4 / 20 ドル | 約0.06ドル | 約170回 |
+| `gpt-5.4-mini`（既定） | 0.75 / 4.50 ドル | 約0.015〜0.03ドル（推論トークン込み） | 約170〜330回（残高5ドルなら約170〜330回） |
+| `gpt-5-mini`（参考） | 0.25 / 2 ドル | 約0.005〜0.01ドル | 安いが OpenAI のドキュメントで非推奨（Deprecated）のため既定にしない |
 
-- 日本語は1文字あたりのトークン数が多めなので、見積もりは多めに取っている。実際の値はレスポンスの `usage` で確認する
-- 同じ事例の与件文はプロンプトキャッシュで再利用でき、入力側はさらに安くなる
-- 拡張思考（extended thinking）を使うと、思考の分も出力として課金される
-- **方針**：開発は Haiku 5.5 で進め、W3〜W5 で同じ解答を Sonnet 5.5 でも採点して精度を比べ、本番のモデルを決める。1日の上限回数は、採用するモデルで月10ドルに収まるように決める（例：Sonnet 5.5 なら全体で1日10回程度、Haiku 5.5 なら1日100回でも余裕がある）
+- 料金は実装時点の目安。採用するモデルの現行の料金は OpenAI の料金ページで確認する
+- 日本語は1文字あたりのトークン数が多めなので、見積もりは多めに取っている。推論モデルは思考の分も出力として課金される。実際の値はレスポンスの `usage` で確認する
+- 同じ事例の与件文は、先頭に置くことで OpenAI の自動プロンプトキャッシュが効き、入力側が安くなる場合がある
+- **方針**：開発は mini クラスで進め、W3〜W5 で同じ解答を上位モデルでも採点して精度を比べ、本番のモデルを決める。モデルは環境変数 `OPENAI_MODEL` で切り替える。1日の上限回数（既定：ゲストIDごと5回・全体100回）は、採用するモデルで月の予算に収まるように決める。全体の上限100回が毎日使われた場合の費用は、1回0.02ドルとして月約60ドルになる。残高（約5ドル）が少ない間は `SCORING_DAILY_LIMIT_GLOBAL` を下げて運用する（Basic 認証で利用者は関係者のみ）
 
 ### 4.8 参考リポジトリから変える点
 
@@ -412,7 +414,7 @@ erDiagram
     uuid id PK
     uuid essay_answer_id FK
     text model
-    text rubric_version
+    text prompt_version
     smallint score
     smallint max_score
     jsonb feedback
@@ -427,7 +429,8 @@ erDiagram
 - `all_correct`：公式に「すべての受験者の解答を正解とした」問題
 - `points`：配点（公式の「正解と配点」から）
 - `cases.body` は与件文、`cases.intent` は公式の「出題の趣旨」
-- `scorings.feedback` は観点別評価・講評・改善のヒント（JSON）。`model` と `rubric_version` で「どのモデル・どの採点基準で採点したか」を残す
+- `cases`・`case_questions`・`essay_answers`・`scorings` はマイグレーション `000004` で作成済み（事例データの投入は別 Issue）。`scorings.prompt_version` は採点プロンプトのバージョン。`essay_answers (owner_id, submitted_at)` のインデックスで1日の回数を数える
+- `scorings.feedback` は観点別評価・講評・改善のヒント（JSON）。`model` と `prompt_version` で「どのモデル・どの採点基準で採点したか」を残す
 - 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`topic_id`・`level`・`explanation`・`image_path`・`all_correct` は後続で追加する
 - 1次の `answers` はマイグレーション `000003` で作成済み（`choice_label`：選んだ選択肢の記号、`is_correct`：保存時に DB の正解で判定した結果。`owner_id, answered_at` にインデックス、RLS 有効）。ゲストID は Cookie `guest_id`（UUID、HttpOnly・Secure・SameSite=Lax、1年）で、`POST /api/answers` の初回呼び出しで発行する
 - 1次の問題データは公式サイトの PDF から取り込みツールで投入する（→ 4.9）。リポジトリには置かない。2次の事例データの扱いは別途決める
@@ -449,7 +452,8 @@ erDiagram
 | GET | `/api/me/review?subjectId=` | 直近で不正解だった問題。形式は問題一覧と同じ（実装済み） | W4 |
 | GET | `/api/cases?year=` | 2次の事例一覧 | W3 |
 | GET | `/api/cases/{id}` | 事例詳細（与件文・設問・制限字数） | W3 |
-| POST | `/api/essay-answers` | 記述解答を保存し、AI 採点結果を返す | W3 |
+| POST | `/api/essay-answers` | 記述解答を保存し、AI 採点結果を返す（実装済み） | W3 |
+| GET | `/api/me/usage` | 本日の残り採点回数（実装済み） | W3 |
 | GET | `/api/me/essay-answers` | 2次の解答・採点履歴 | W4 |
 
 - エラーは `{"error": {"code": "...", "message": "..."}}` で統一
@@ -588,7 +592,7 @@ claude/issue-12-… または feature/12-xxx ──PR──▶ main ──自動
 | Supabase | Free | DB 500MB、2プロジェクトまで、1週間の低アクティビティで自動停止（keepalive で対策）、バックアップなし |
 | GitHub | Free | プライベートリポジトリは Actions の実行時間に上限。keepalive は1回数秒 |
 | Claude Code | 既存のサブスクリプション | GitHub Actions も OAuth トークンでサブスクリプション内に収める |
-| 生成AI API | 従量課金 | **唯一の有料要素**。Claude Console で月の支出上限（10ドル）を設定し、F-25 の利用上限と合わせて費用を固定する |
+| 生成AI API | 従量課金 | **唯一の有料要素**。OpenAI 側で月の支出上限（10ドル）を設定し、F-25 の利用上限と合わせて費用を固定する |
 
 - Go の API は1リクエストあたりの CPU 時間がごく短く、通常の利用では Vercel の無料枠に届かない。最も枠を使うのは AI 採点（応答待ちの間もメモリを消費する）で、F-25 の利用上限で抑える
 - Vercel の使用量の通知メール（無料枠に近づいたとき）が届いたら、オーナーが計画エージェントに伝える
@@ -603,7 +607,7 @@ claude/issue-12-… または feature/12-xxx ──PR──▶ main ──自動
 | Q-2 | 過去問の利用条件 | 本番 URL は誰でもアクセスできる。1次の問題文、2次の与件文・出題の趣旨とも、日本中小企業診断士協会連合会の利用条件を確認し、必要なら出典表記・掲載範囲の調整・許諾取得を行う。メンターにも相談する | W1（データ投入前） |
 | Q-3 | 1次の問題データの整備方法 | 公式サイトの過去問から持ってくる。具体的な方法はオーナーの説明を受けて決める（Issue #4） | W1 |
 | Q-6 | 練習レベルの問題の作り方 | 暫定案は AI 作成＋計画エージェントの確認（→ 2.4）。実装時期と合わせて決める（Issue #24） | スケジュール相談時 |
-| Q-4 | AI のモデル | Claude API に決定。モデルは Haiku 5.5 と Sonnet 5.5 を採点精度で比較して決める（→ 4.7） | W5 |
+| Q-4 | AI のモデル | OpenAI API に決定（2026-12-16 に Claude API から変更）。既定は mini クラス。上位モデルと採点精度を比較して決める（→ 4.7） | W5 |
 | Q-5 | 2次の採点観点 | 公式の模範解答がないため、出題の趣旨をもとにした採点観点（ルーブリック）を作る | W3 |
 | R-1 | Vercel Services / Go ランタイムが Beta | 仕様変更や不具合の可能性。詰まったら backend だけ Cloud Run に切り出す | 継続監視 |
 | R-2 | 問題データ作成の工数 | 図表・計算問題の構造化に時間がかかる。1科目・1年分から段階的に増やす | W2〜W5 |
@@ -624,7 +628,8 @@ claude/issue-12-… または feature/12-xxx ──PR──▶ main ──自動
 | 2026-12-06 | 面談は月曜、デプロイ締めは日曜 |
 | 2026-12-06 | 2次試験（筆記）の対策を要件に追加し、記述解答を AI で採点する |
 | 2026-12-06 | 1次の過去問は公式サイトから持ってくる |
-| 2026-12-06 | AI は Claude API を使い、月の上限額は10ドル |
+| 2026-12-06 | AI は Claude API を使い、月の上限額は10ドル（2026-12-16 に下の決定で OpenAI API に変更） |
+| 2026-12-16 | 2次の AI 採点は OpenAI API を使う（オーナーの残高を使うため。Claude API から変更）。呼び出しは `Scorer` インターフェースで抽象化して提供元を差し替え可能にし、モデルは `OPENAI_MODEL`（既定 `gpt-5.4-mini`。`gpt-5-mini` は非推奨のため避けた）で切り替える。事例テーブル（`cases`・`case_questions`）と採点テーブル（`essay_answers`・`scorings`）はマイグレーション `000004` で作る（#42） |
 | 2026-12-06 | API は公開される前提で、利用者の区別・利用上限・CSRF 対策・RLS で守る |
 | 2026-12-06 | リポジトリは GitHub。Issue 起票・設計・実装・テスト・修正はエージェントが担い、オーナーは要件定義・デザイン承認・本番での確認と要望出しを担う |
 | 2026-12-07 | 運用を「承認なしマージ・本番のみ」に変更。`main` の保護は PR 必須・CI 成功必須・管理者にも適用で、Approve は必須にしない。必須指摘がなく CI 成功なら計画エージェントがマージして完了をオーナーに連絡する。Vercel のプレビュー環境と Supabase の preview プロジェクトは使わず本番のみ。オーナーはマージ後の本番を見て要望をチャットで伝え、計画エージェントが Issue にして改善する。要件吸い上げからマージ・完了報告までは計画エージェント（claude.ai のチャット）が担い、手元の Claude Code は進行に使わない |

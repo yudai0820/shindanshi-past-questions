@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS scorings;
+DROP TABLE IF EXISTS essay_answers;
+DROP TABLE IF EXISTS case_questions;
+DROP TABLE IF EXISTS cases;
