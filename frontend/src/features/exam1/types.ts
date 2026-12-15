@@ -20,6 +20,8 @@ export type Question = {
   correctIndex: number;
   /** 図表を含む可能性（図表の画像は未対応） */
   hasFigure: boolean;
+  /** AI が作成した解説（未作成は null） */
+  explanation: string | null;
 };
 
 export type Exam1Session = {

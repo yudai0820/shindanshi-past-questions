@@ -356,7 +356,7 @@ components:
           type: string
     Question:
       type: object
-      required: [id, number, sub_number, lead, body, points, choices, answer_label, has_figure]
+      required: [id, number, sub_number, lead, body, points, choices, answer_label, has_figure, explanation]
       properties:
         id:
           type: string
@@ -385,6 +385,9 @@ components:
         has_figure:
           type: boolean
           description: 図表を含む可能性
+        explanation:
+          type: [string, "null"]
+          description: AI（Claude）が作成した解説（正解の理由と、各選択肢が誤りの理由）。未作成は null
     CreateEssayAnswerRequest:
       type: object
       required: [caseQuestionId, body]

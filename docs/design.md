@@ -276,7 +276,10 @@ flowchart LR
 - ツール：`backend/cmd/importer`（読み取りと検証は `backend/internal/importer`、投入は `internal/store`）
 - **問題データはリポジトリに置かない**（公式サイトの利用条件を確認中のため）。ログ・Issue・PR にも問題文を出さず、件数と照合結果だけを出す
 - 図・グラフは PDF 内で線で描かれていてテキストにならないため、別途画像として取り込む（#29）。選択肢がグラフの問題は現状取り込めない
-- 解説は公式にないため、別途作成する
+- 解説は公式にないため、AI（OpenAI API、既定 `gpt-5.4-mini`。2次の採点と同じ提供元）で作成する（#45）。ツール：`backend/cmd/explainer`（AI の呼び出しは `internal/explain` の `Explainer` インターフェース、保存は `internal/store`）
+  - 解説が未作成（`explanation IS NULL`）の問題だけを対象にするため再実行できる。実行前に件数とトークン・費用の見積もりを表示し、`--dry-run` で見積もりだけ出せる。API の呼び出しが3回続けて失敗したら打ち切る
+  - 「正解の理由」と「正解以外の各選択肢がなぜ誤りか」を作らせ、全選択肢に理由があるか検証してから `【正解の理由】`・`【誤りの選択肢】` の形の文字列で保存する。モデルは `explanation_model`、人の確認済みかは `explanation_reviewed` に持つ
+  - 画面には「AI が作成した解説です」と表示する。本番の実行は GitHub Actions（`explain-questions.yml`、手動実行）で行い、`OPENAI_API_KEY` は GitHub の Secret に置く。図表がある問題（`has_figure`）は図表なしで作るため、抜き取り確認の対象に必ず含める
 - **2次（筆記）の事例**も同じ方式で取り込む（#41）：`backend/cmd/caseimporter`（読み取りと検証は `backend/internal/importer/case.go`）、ワークフロー `import-cases.yml`。PDF は「1ページ目：注意事項 → 与件文 → 最後のページ：第N問（配点N点）と設問」の構成で、制限字数は設問文の「N字以内」から取る。「N字以内」が無い設問（事例Ⅳの計算問題など）は取り込まずにレポートに出す。小問に配点が書かれていない場合は、問題の配点を小問で均等に分ける
 
 ---
@@ -368,6 +371,8 @@ erDiagram
     boolean has_figure
     text source_url
     text explanation
+    text explanation_model
+    boolean explanation_reviewed
     text image_path
     boolean all_correct
     smallint points
@@ -432,7 +437,7 @@ erDiagram
 - `cases.body` は与件文、`cases.intent` は公式の「出題の趣旨」
 - `cases`・`case_questions`・`essay_answers`・`scorings` はマイグレーション `000004` で作成済み（事例データの投入は別 Issue）。`scorings.prompt_version` は採点プロンプトのバージョン。`essay_answers (owner_id, submitted_at)` のインデックスで1日の回数を数える
 - `scorings.feedback` は観点別評価・講評・改善のヒント（JSON）。`model` と `prompt_version` で「どのモデル・どの採点基準で採点したか」を残す
-- 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`topic_id`・`level`・`explanation`・`image_path`・`all_correct` は後続で追加する
+- 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`explanation`・`explanation_model`・`explanation_reviewed` はマイグレーション `000005` で追加済み（問題一覧 API が `explanation` を返す）。`topic_id`・`level`・`image_path`・`all_correct` は後続で追加する
 - 1次の `answers` はマイグレーション `000003` で作成済み（`choice_label`：選んだ選択肢の記号、`is_correct`：保存時に DB の正解で判定した結果。`owner_id, answered_at` にインデックス、RLS 有効）。ゲストID は Cookie `guest_id`（UUID、HttpOnly・Secure・SameSite=Lax、1年）で、`POST /api/answers` の初回呼び出しで発行する
 - 1次の問題データは公式サイトの PDF から取り込みツールで投入する（→ 4.9）。リポジトリには置かない。2次の事例データの扱いは別途決める
 
