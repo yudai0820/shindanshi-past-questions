@@ -15,14 +15,15 @@ type Store interface {
 
 // NewRouter は API のルーティングを組み立てる。
 // 本番では Vercel が /api/* をこのサービスに転送し、パスはそのまま（/api/...）届く。
-func NewRouter(logger *slog.Logger, store Store) http.Handler {
+// auth が有効なら、/api/health 以外の /api/* に Basic 認証をかける。
+func NewRouter(logger *slog.Logger, store Store, auth BasicAuth) http.Handler {
 	h := &handlers{logger: logger, store: store}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", h.health)
 	mux.HandleFunc("/", h.notFound)
 
-	return logRequests(logger, mux)
+	return logRequests(logger, requireBasicAuth(auth, mux))
 }
 
 type handlers struct {

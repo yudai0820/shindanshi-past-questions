@@ -38,8 +38,11 @@ func run(logger *slog.Logger) error {
 	defer db.Close()
 
 	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
-		Handler:           handler.NewRouter(logger, store.New(db)),
+		Addr: ":" + cfg.Port,
+		Handler: handler.NewRouter(logger, store.New(db), handler.BasicAuth{
+			User:     cfg.BasicAuthUser,
+			Password: cfg.BasicAuthPassword,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
