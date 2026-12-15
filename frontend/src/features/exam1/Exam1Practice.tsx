@@ -17,6 +17,7 @@ import {
   selectChoice,
   summarize,
 } from "./practice";
+import { saveAnswer } from "./api";
 import { questionTitle } from "./convert";
 import type { Exam1Session } from "./types";
 
@@ -55,7 +56,16 @@ function CrossIcon({ className }: { className?: string }) {
   );
 }
 
-export function Exam1Practice({ session }: { session: Exam1Session }) {
+export function Exam1Practice({
+  session,
+  backHref = "/exam1",
+  backLabel = "科目・年度の選択へ戻る",
+}: {
+  session: Exam1Session;
+  /** 戻り先（解き直しでは学習履歴） */
+  backHref?: string;
+  backLabel?: string;
+}) {
   const { questions } = session;
   const total = questions.length;
   const [state, setState] = useState(() => initialState(total));
@@ -67,9 +77,13 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
   const choose = useCallback(
     (choice: number) => {
       if (!question) return;
-      setState((s) => selectChoice(s, choice, question.choices.length));
+      const next = selectChoice(state, choice, question.choices.length);
+      if (next === state) return;
+      setState(next);
+      // 保存の失敗は正誤表示を止めない
+      void saveAnswer(question.id, question.choices[choice].label);
     },
-    [question],
+    [question, state],
   );
   const next = useCallback(() => setState((s) => nextQuestion(s)), []);
 
@@ -98,8 +112,8 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 py-2 sm:px-6 lg:max-w-5xl">
         <div className="flex items-center gap-1">
           <Link
-            href="/exam1"
-            aria-label="科目・年度の選択に戻る"
+            href={backHref}
+            aria-label={backLabel}
             className="-ml-3 flex size-11 items-center justify-center text-foreground"
           >
             <svg
@@ -157,13 +171,13 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
             </CardContent>
           </Card>
           <Link
-            href="/exam1"
+            href={backHref}
             className={cn(
               buttonVariants({ size: "lg" }),
               "min-h-12 w-full text-base",
             )}
           >
-            科目・年度の選択へ戻る
+            {backLabel}
           </Link>
         </main>
       </>

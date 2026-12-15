@@ -2,14 +2,12 @@ package handler
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"mime"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,16 +16,13 @@ import (
 	"github.com/yudai0820/shindanshi-past-questions/backend/internal/store"
 )
 
+// ゲストID の Cookie 名・有効期限・UUID の判定と生成は answers.go のものを共有する。
 const (
-	guestCookieName = "guest_id"
-	guestCookieAge  = 365 * 24 * 60 * 60
 	// リクエストボディの上限。制限字数の2倍（数百字）に対して十分大きく、巨大なボディは拒否する。
 	maxEssayBodyBytes = 16 << 10
 	// 採点は AI の応答待ちがあるため、DB 用のタイムアウトとは別にする。
 	scoringTimeout = 55 * time.Second
 )
-
-var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // EssayStore は2次の採点でハンドラが必要とするデータアクセスの操作。
 type EssayStore interface {
@@ -72,21 +67,10 @@ type usageJSON struct {
 // guestIDFromCookie は Cookie からゲストID を取り出す。なければ・形式が不正なら空文字。
 func guestIDFromCookie(r *http.Request) string {
 	c, err := r.Cookie(guestCookieName)
-	if err != nil || !uuidPattern.MatchString(c.Value) {
+	if err != nil || !isUUID(c.Value) {
 		return ""
 	}
 	return c.Value
-}
-
-// newUUID はランダムな UUID（v4）を作る。
-func newUUID() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", fmt.Errorf("generate uuid: %w", err)
-	}
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:]), nil
 }
 
 func isSecure(r *http.Request) bool {
@@ -98,7 +82,7 @@ func setGuestCookie(w http.ResponseWriter, r *http.Request, id string) {
 		Name:     guestCookieName,
 		Value:    id,
 		Path:     "/",
-		MaxAge:   guestCookieAge,
+		MaxAge:   int(guestCookieAge / time.Second),
 		HttpOnly: true,
 		Secure:   isSecure(r),
 		SameSite: http.SameSiteLaxMode,

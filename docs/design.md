@@ -381,7 +381,7 @@ erDiagram
     uuid id PK
     uuid owner_id
     uuid question_id FK
-    uuid choice_id FK
+    text choice_label
     boolean is_correct
     timestamptz answered_at
   }
@@ -431,6 +431,7 @@ erDiagram
 - `cases`・`case_questions`・`essay_answers`・`scorings` はマイグレーション `000004` で作成済み（事例データの投入は別 Issue）。`scorings.prompt_version` は採点プロンプトのバージョン。`essay_answers (owner_id, submitted_at)` のインデックスで1日の回数を数える
 - `scorings.feedback` は観点別評価・講評・改善のヒント（JSON）。`model` と `prompt_version` で「どのモデル・どの採点基準で採点したか」を残す
 - 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`topic_id`・`level`・`explanation`・`image_path`・`all_correct` は後続で追加する
+- 1次の `answers` はマイグレーション `000003` で作成済み（`choice_label`：選んだ選択肢の記号、`is_correct`：保存時に DB の正解で判定した結果。`owner_id, answered_at` にインデックス、RLS 有効）。ゲストID は Cookie `guest_id`（UUID、HttpOnly・Secure・SameSite=Lax、1年）で、`POST /api/answers` の初回呼び出しで発行する
 - 1次の問題データは公式サイトの PDF から取り込みツールで投入する（→ 4.9）。リポジトリには置かない。2次の事例データの扱いは別途決める
 
 ---
@@ -445,9 +446,9 @@ erDiagram
 | GET | `/api/subjects` | 科目一覧（実装済み） | W2 |
 | GET | `/api/subjects/{subjectId}/years` | その科目で問題がある年度と問題数（実装済み） | W2 |
 | GET | `/api/subjects/{subjectId}/years/{year}/questions` | 問題一覧。演習画面で解答直後に正誤を出すため、正解の記号も含める（実装済み） | W2 |
-| POST | `/api/answers` | 解答を記録し、正誤・正解・解説を返す | W3 |
-| GET | `/api/me/stats` | 科目別の解答数・正答率 | W4 |
-| GET | `/api/me/review` | 直近で不正解だった問題 | W4 |
+| POST | `/api/answers` | 解答を記録し、正誤・正解の記号を返す（実装済み。ボディは `questionId`・`choiceLabel`。解説は未対応） | W2 |
+| GET | `/api/me/stats` | 科目別の解答数・正答数。問題ごとに直近の解答で数える。Cookie がなければ空（実装済み） | W4 |
+| GET | `/api/me/review?subjectId=` | 直近で不正解だった問題。形式は問題一覧と同じ（実装済み） | W4 |
 | GET | `/api/cases?year=` | 2次の事例一覧 | W3 |
 | GET | `/api/cases/{id}` | 事例詳細（与件文・設問・制限字数） | W3 |
 | POST | `/api/essay-answers` | 記述解答を保存し、AI 採点結果を返す（実装済み） | W3 |
