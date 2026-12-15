@@ -20,7 +20,7 @@ export default function Exam2CasePage({
   params,
 }: PageProps<"/exam2/cases/[caseId]">) {
   return (
-    <div className="flex flex-1 flex-col lg:h-dvh lg:overflow-hidden">
+    <div className="flex flex-1 flex-col">
       <Suspense fallback={null}>
         <AppHeader />
       </Suspense>

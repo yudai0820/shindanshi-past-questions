@@ -21,7 +21,7 @@ export function EssayHistoryDetailView({ id }: { id: string }) {
 
   if (state.status === "loading") {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 px-4 py-8 sm:px-6">
+      <main className="mx-auto flex w-full max-w-md flex-1 px-4 py-6">
         <p role="status" className="text-muted-foreground">
           読み込み中です…
         </p>
@@ -30,7 +30,7 @@ export function EssayHistoryDetailView({ id }: { id: string }) {
   }
   if (state.status === "error") {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 py-8 sm:px-6">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 py-6">
         <p role="alert">採点履歴を取得できませんでした。時間をおいてやり直してください。</p>
         {BACK}
       </main>
@@ -40,7 +40,7 @@ export function EssayHistoryDetailView({ id }: { id: string }) {
   const d = state.data;
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-6">
       <header className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">
           {d.caseLabel}　{d.caseTitle}

@@ -78,7 +78,7 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-2 px-4 pt-2 sm:px-6">
+        <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-4 pt-2">
           <div className="flex items-center gap-1">
             <Link
               href="/exam2"
@@ -92,7 +92,7 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
               <span className="text-sm text-muted-foreground">{data.year}</span>
             </div>
           </div>
-          <Tabs value={tab} onValueChange={(v) => setTab(v as PanelTab)} className="lg:hidden">
+          <Tabs value={tab} onValueChange={(v) => setTab(v as PanelTab)}>
             <TabsList variant="line" className="w-full group-data-horizontal/tabs:h-12">
               <TabsTrigger value="passage" className="min-h-11 text-base">
                 与件文
@@ -105,11 +105,11 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-[1120px] flex-1 lg:grid lg:min-h-0 lg:grid-cols-2 lg:gap-8 lg:px-6">
+      <div className="mx-auto w-full max-w-md flex-1">
         <section
           aria-label="与件文"
           className={cn(
-            "flex-col gap-4 px-4 py-8 sm:px-6 lg:flex lg:overflow-y-auto lg:px-0",
+            "flex-col gap-4 px-4 py-6",
             tab === "passage" ? "flex" : "hidden",
           )}
         >
@@ -125,7 +125,7 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
         <section
           aria-label="設問・解答"
           className={cn(
-            "flex-col gap-4 px-4 py-8 sm:px-6 lg:flex lg:overflow-y-auto lg:px-0",
+            "flex-col gap-4 px-4 py-6",
             tab === "question" ? "flex" : "hidden",
           )}
         >
