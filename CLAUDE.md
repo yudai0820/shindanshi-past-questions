@@ -49,6 +49,7 @@
 - 新しいテーブルを作ったら、同じマイグレーションで `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;` を必ず書く（Supabase の Data API から読まれないようにするため）
 
 ## フロントエンド
+- スマホファースト。PC 専用のレイアウトは作らず、PC ではスマホのレイアウトを中央に表示する（`docs/ui.md` の「方針」）
 - 見た目は `docs/mockups/` に合わせ、`docs/ui.md` のルールに従う
 - 色は `docs/ui.md` のトークン（`bg-primary`・`text-muted-foreground`・`bg-success` など）で指定し、`text-white` や `#fff` のような直書きをしない
 - 画面のロジック（正誤判定・字数カウント・状態遷移など）は UI から切り出した関数にし、Vitest で単体テストを書く
