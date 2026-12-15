@@ -14,6 +14,7 @@ import (
 
 	"github.com/yudai0820/shindanshi-past-questions/backend/internal/config"
 	"github.com/yudai0820/shindanshi-past-questions/backend/internal/handler"
+	"github.com/yudai0820/shindanshi-past-questions/backend/internal/scoring"
 	"github.com/yudai0820/shindanshi-past-questions/backend/internal/store"
 )
 
@@ -37,12 +38,23 @@ func run(logger *slog.Logger) error {
 	}
 	defer db.Close()
 
+	st := store.New(db)
+	essay := handler.Essay{
+		Store:  st,
+		Limits: handler.Limits{PerGuest: cfg.ScoringLimitPerGuest, Global: cfg.ScoringLimitGlobal},
+	}
+	if cfg.OpenAIAPIKey != "" {
+		essay.Scorer = scoring.NewOpenAI(cfg.OpenAIAPIKey, cfg.OpenAIModel)
+	} else {
+		logger.Warn("OPENAI_API_KEY is not set; essay scoring is disabled")
+	}
+
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
-		Handler: handler.NewRouter(logger, store.New(db), handler.BasicAuth{
+		Handler: handler.NewRouter(logger, st, handler.BasicAuth{
 			User:     cfg.BasicAuthUser,
 			Password: cfg.BasicAuthPassword,
-		}),
+		}, essay),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

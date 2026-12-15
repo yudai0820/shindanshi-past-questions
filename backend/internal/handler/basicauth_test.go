@@ -33,7 +33,7 @@ func TestBasicAuth(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			router := NewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), fakeStore{}, tt.auth)
+			router := NewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), fakeStore{}, tt.auth, Essay{})
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
 			if tt.withAuth {
