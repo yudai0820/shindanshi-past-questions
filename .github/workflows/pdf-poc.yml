@@ -29,19 +29,17 @@ jobs:
           curl -fsSL -o out/kaitou.html https://www.jf-cmca.jp/contents/010_c_/010_c_r08_shiken/R08_1ji_shiken_kaitou.html
           ls -l out
           pdfinfo out/C1JC2026.pdf | grep -E 'Pages|Producer|Creator'
-      - name: 全年度の URL を調べる（リンクと HTTP ステータスだけを出す）
+      - name: 2次試験の PDF を調べる（URL と構造のみ。本文は伏せ字）
         run: |
           curl -fsSL -o out/mondai.html https://www.jf-cmca.jp/contents/010_c_/shikenmondai.html
-          echo "===== 問題 PDF のリンク（1次）"
-          grep -oE 'attach/test/shikenmondai/[^"]+\.pdf' out/mondai.html | grep -iv '2ji' | sort -u
-          echo "===== 正解ページの候補"
-          for y in $(seq 2007 2026); do
-            for k in A C; do
-              for p in "attach/test/r$(printf %02d $((y-2018)))/1ji_seikai/${y}${k}.pdf" "attach/test/h$(printf %02d $((y-1988)))/1ji_seikai/${y}${k}.pdf"; do
-                c=$(curl -s -o /dev/null -w '%{http_code}' "https://www.jf-cmca.jp/$p")
-                [ "$c" = 200 ] && echo "$y $k 200 $p"
-              done
-            done
-          done
-          echo "===== サイト内の正解ページへのリンク"
-          for u in contents/007_shiken.html contents/010_c_/shikenmondai.html; do curl -fsSL "https://www.jf-cmca.jp/$u" | grep -oE 'href="[^"]*(kaitou|seikai)[^"]*"' | sort -u; done
+          echo "===== 2次の PDF リンク（2026・2025）"
+          grep -oE 'attach/test/shikenmondai/[^"]*\.pdf' out/mondai.html | grep -i 2ji | grep -E '2026|2025' | sort -u
+          echo "===== 2次の関連ページ"
+          curl -fsSL https://www.jf-cmca.jp/contents/007_shiken.html | grep -oE 'href="[^"]*2ji[^"]*"' | sort -u | head -20
+          f=$(grep -oE 'attach/test/shikenmondai/[^"]*\.pdf' out/mondai.html | grep -i 2ji | grep 2026 | sort -u | head -1)
+          echo "===== 最初の PDF: $f"
+          [ -n "$f" ] || exit 0
+          curl -fsSL -o out/c1.pdf "https://www.jf-cmca.jp/$f"
+          pdfinfo out/c1.pdf | grep -E 'Pages'
+          pdftotext -layout out/c1.pdf out/c1.txt
+          python3 tools/poc/mask.py out/c1.txt 0 400
