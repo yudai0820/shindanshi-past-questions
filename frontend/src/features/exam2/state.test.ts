@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { DUMMY_RESULT } from "./sample-data";
 import {
   editAnswer,
+  failScoring,
   finishScoring,
   initialQuestionState,
   rewrite,
   startScoring,
 } from "./state";
+import type { ScoringResult } from "./types";
+
+const DUMMY_RESULT: ScoringResult = {
+  score: 14,
+  maxScore: 20,
+  criteria: [{ label: "題意への対応", rating: "fair" }],
+  comment: "講評",
+  hints: ["ヒント"],
+};
 
 describe("採点の状態遷移", () => {
   it("採点前→採点中→結果→書き直しで解答が残る", () => {
@@ -26,6 +35,13 @@ describe("採点の状態遷移", () => {
   it("採点中は編集できない", () => {
     const s = startScoring(editAnswer(initialQuestionState, "あ"), 100);
     expect(editAnswer(s, "い")).toBe(s);
+  });
+  it("採点に失敗すると解答を残して採点前に戻り、編集するとエラーが消える", () => {
+    const s = startScoring(editAnswer(initialQuestionState, "解答"), 100);
+    const failed = failScoring(s, "採点に失敗しました");
+    expect(failed).toEqual({ phase: "before", text: "解答", error: "採点に失敗しました" });
+    expect(editAnswer(failed, "解答2")).toEqual({ phase: "before", text: "解答2" });
+    expect(failScoring(initialQuestionState, "x")).toBe(initialQuestionState);
   });
   it("不正な順序の遷移は無視する", () => {
     expect(finishScoring(initialQuestionState, DUMMY_RESULT)).toBe(

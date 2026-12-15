@@ -1,22 +1,32 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
-import { Exam2Workspace } from "@/features/exam2/Exam2Workspace";
-import { SAMPLE_CASE } from "@/features/exam2/sample-data";
+import { Exam2CaseLoader } from "@/features/exam2/Exam2CaseLoader";
 
-// この Issue ではサンプルの事例だけを静的に生成する
-export function generateStaticParams() {
-  return [{ caseId: SAMPLE_CASE.id }];
+async function CaseLoader({
+  params,
+}: {
+  params: PageProps<"/exam2/cases/[caseId]">["params"];
+}) {
+  const { caseId } = await params;
+  // UUID の形式だけ受け付ける。事例はブラウザから API で取得する（存在しなければ 404）
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(caseId)) {
+    notFound();
+  }
+  return <Exam2CaseLoader caseId={caseId.toLowerCase()} />;
 }
 
-export default async function Exam2CasePage({
+export default function Exam2CasePage({
   params,
 }: PageProps<"/exam2/cases/[caseId]">) {
-  const { caseId } = await params;
-  if (caseId !== SAMPLE_CASE.id) notFound();
   return (
     <div className="flex flex-1 flex-col lg:h-dvh lg:overflow-hidden">
-      <AppHeader />
-      <Exam2Workspace data={SAMPLE_CASE} />
+      <Suspense fallback={null}>
+        <AppHeader />
+      </Suspense>
+      <Suspense fallback={null}>
+        <CaseLoader params={params} />
+      </Suspense>
     </div>
   );
 }

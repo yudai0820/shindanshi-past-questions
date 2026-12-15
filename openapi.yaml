@@ -201,6 +201,52 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /cases:
+    get:
+      operationId: listCases
+      summary: 2次試験の事例の一覧を、新しい年度から事例番号順に返す
+      tags: [exam2]
+      responses:
+        "200":
+          description: 事例の一覧
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cases]
+                properties:
+                  cases:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CaseSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /cases/{caseId}:
+    get:
+      operationId: getCase
+      summary: 事例の与件文と設問（制限字数・配点）を返す
+      description: 出題の趣旨（採点用）は返さない。設問は設問番号・小問の順。
+      tags: [exam2]
+      parameters:
+        - name: caseId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: 事例
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaseDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /essay-answers:
     post:
       operationId: createEssayAnswer
@@ -385,6 +431,54 @@ components:
         has_figure:
           type: boolean
           description: 図表を含む可能性
+    CaseSummary:
+      type: object
+      required: [id, year, number, title]
+      properties:
+        id:
+          type: string
+          format: uuid
+        year:
+          type: integer
+          description: 西暦
+        number:
+          type: integer
+          description: 事例I〜IV
+        title:
+          type: string
+    CaseQuestion:
+      type: object
+      required: [id, number, sub_number, body, char_limit, points]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          description: 第N問
+        sub_number:
+          type: [integer, "null"]
+          description: 設問N（小問なしは null）
+        body:
+          type: string
+        char_limit:
+          type: integer
+          description: 制限字数
+        points:
+          type: integer
+    CaseDetail:
+      allOf:
+        - $ref: "#/components/schemas/CaseSummary"
+        - type: object
+          required: [body, questions]
+          properties:
+            body:
+              type: string
+              description: 与件文
+            questions:
+              type: array
+              items:
+                $ref: "#/components/schemas/CaseQuestion"
     CreateEssayAnswerRequest:
       type: object
       required: [caseQuestionId, body]

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Exam1Subjects } from "@/features/home/Exam1Subjects";
 import { EXAM2_CASES } from "@/features/home/subjectCards";
@@ -25,14 +24,15 @@ export default function Home() {
         <section className="flex flex-col gap-3">
           <h2 className="font-semibold">2次試験（記述解答の AI 採点）</h2>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {EXAM2_CASES.map((name) => (
+            {EXAM2_CASES.map((name, i) => (
               <li key={name}>
-                <Card size="sm" className="min-h-11" aria-disabled="true">
-                  <CardContent className="flex min-h-11 items-center justify-between gap-2">
-                    <span className="text-muted-foreground">{name}</span>
-                    <Badge variant="secondary">準備中</Badge>
-                  </CardContent>
-                </Card>
+                <Link href={`/exam2?case=${i + 1}`} className="block">
+                  <Card size="sm" className="min-h-11">
+                    <CardContent className="flex min-h-11 items-center">
+                      <span className="font-medium text-primary">{name}</span>
+                    </CardContent>
+                  </Card>
+                </Link>
               </li>
             ))}
           </ul>
