@@ -112,7 +112,7 @@ export function Exam1Practice({
 
   const header = (
     <header className="border-b border-border bg-card">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 py-2 sm:px-6 lg:max-w-5xl">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-4 py-2">
         <div className="flex items-center gap-1">
           <Link
             href={backHref}
@@ -162,7 +162,7 @@ export function Exam1Practice({
     return (
       <>
         {header}
-        <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
+        <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-6">
           <Card>
             <CardContent className="flex flex-col items-center gap-4 text-center">
               <h1 className="text-2xl font-bold">結果</h1>
@@ -193,12 +193,12 @@ export function Exam1Practice({
   return (
     <>
       {header}
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 pt-4 pb-28 sm:px-6 lg:grid lg:max-w-5xl lg:grid-cols-[1fr_22rem] lg:items-start lg:gap-x-8 lg:py-8">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pt-4 pb-28">
         {answered && (
           <div
             role="status"
             className={cn(
-              "order-1 flex items-center gap-3 rounded-xl border p-4 lg:col-start-2 lg:row-start-1",
+              "order-1 flex items-center gap-3 rounded-xl border p-4",
               correct
                 ? "border-success bg-success-soft text-success"
                 : "border-incorrect bg-incorrect-soft text-incorrect",
@@ -224,7 +224,7 @@ export function Exam1Practice({
           </div>
         )}
 
-        <div className="order-2 flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-span-3 lg:row-start-1">
+        <div className="order-2 flex min-w-0 flex-col gap-4">
           <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
             <h1 className="text-sm font-bold text-primary">
               {questionTitle(question)}
@@ -306,7 +306,7 @@ export function Exam1Practice({
 
         {answered && (
           <>
-            <Card className="order-3 lg:col-start-2 lg:row-start-2">
+            <Card className="order-3">
               <CardContent className="flex flex-col gap-2">
                 <h2 className="text-base font-semibold">解説</h2>
                 {question.explanation ? (
@@ -326,18 +326,20 @@ export function Exam1Practice({
               </CardContent>
             </Card>
             {saveFailed && (
-              <p className="order-3 text-sm text-muted-foreground lg:col-start-2">
+              <p className="order-3 text-sm text-muted-foreground">
                 解答の記録を保存できませんでした（学習履歴に反映されない場合があります）
               </p>
             )}
-            <div className="fixed inset-x-0 bottom-0 z-10 order-4 border-t border-border bg-card px-4 py-3 lg:static lg:col-start-2 lg:row-start-3 lg:border-0 lg:bg-transparent lg:p-0">
-              <Button
-                size="lg"
-                onClick={next}
-                className="min-h-12 w-full text-base font-bold"
-              >
-                {state.index + 1 >= total ? "結果を見る" : "次の問題へ"}
-              </Button>
+            <div className="fixed inset-x-0 bottom-0 z-10 order-4 border-t border-border bg-card px-4 py-3">
+              <div className="mx-auto w-full max-w-md">
+                <Button
+                  size="lg"
+                  onClick={next}
+                  className="min-h-12 w-full text-base font-bold"
+                >
+                  {state.index + 1 >= total ? "結果を見る" : "次の問題へ"}
+                </Button>
+              </div>
             </div>
           </>
         )}

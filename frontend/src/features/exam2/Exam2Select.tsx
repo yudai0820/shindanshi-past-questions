@@ -20,7 +20,7 @@ export function Exam2Select({
   const state = useLoad("cases", getCases);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-6">
       <header className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">中小企業診断士試験対策 2次試験</p>
         <h1 className="text-2xl font-bold">事例を解く</h1>
@@ -29,7 +29,7 @@ export function Exam2Select({
 
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold">事例</h2>
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2">
           {CASE_NUMBERS.map((n) => {
             const selected = n === number;
             return (

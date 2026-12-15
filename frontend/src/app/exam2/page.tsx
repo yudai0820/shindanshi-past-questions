@@ -22,7 +22,7 @@ export default function Exam2Page({
       <AppHeader />
       <Suspense
         fallback={
-          <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+          <main className="mx-auto w-full max-w-md flex-1 px-4 py-6">
             <p role="status" className="text-muted-foreground">
               読み込み中です…
             </p>

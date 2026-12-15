@@ -21,7 +21,7 @@ async function Practice({
     session = await getExam1Session(Number(subjectId), Number(year));
   } catch {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 py-8 sm:px-6">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 py-6">
         <p role="alert">問題を取得できませんでした。時間をおいてやり直してください。</p>
         <Link href="/exam1" className={cn(buttonVariants({ size: "lg" }))}>
           科目・年度の選択へ戻る
