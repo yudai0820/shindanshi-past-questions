@@ -30,6 +30,8 @@ type EssayStore interface {
 	CreateEssayAnswer(ctx context.Context, ownerID, caseQuestionID, body string, perGuest, global int, now time.Time) (string, error)
 	TodayUsage(ctx context.Context, ownerID string, now time.Time) (store.Usage, error)
 	SaveScoring(ctx context.Context, essayAnswerID, model, promptVersion string, score, maxScore int, feedback []byte) error
+	ListEssayHistory(ctx context.Context, ownerID string) ([]store.EssayHistoryItem, error)
+	GetEssayHistory(ctx context.Context, ownerID, id string) (store.EssayHistoryDetail, error)
 }
 
 // Limits は1日の採点回数の上限。

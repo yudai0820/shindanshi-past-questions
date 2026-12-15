@@ -465,7 +465,8 @@ erDiagram
 | GET | `/api/cases/{caseId}` | 事例詳細（与件文・設問・制限字数・配点。出題の趣旨は返さない）（実装済み） | W3 |
 | POST | `/api/essay-answers` | 記述解答を保存し、AI 採点結果を返す（実装済み） | W3 |
 | GET | `/api/me/usage` | 本日の残り採点回数（実装済み） | W3 |
-| GET | `/api/me/essay-answers` | 2次の解答・採点履歴 | W4 |
+| GET | `/api/me/essay-answers` | 2次の解答・採点履歴の一覧（新しい順）。自分のものだけ。Cookie がなければ空（実装済み） | W4 |
+| GET | `/api/me/essay-answers/{id}` | 解答1件と採点結果。他人のもの・存在しないものは 404（実装済み） | W4 |
 
 - エラーは `{"error": {"code": "...", "message": "..."}}` で統一
 - 1次の問題一覧は正解の記号を含めて返す（解答履歴の保存を作るまでの暫定。履歴保存の Issue で見直す）

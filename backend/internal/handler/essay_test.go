@@ -27,6 +27,10 @@ type fakeEssayStore struct {
 	createErr   error
 	usage       store.Usage
 
+	history      []fakeHistory
+	historyErr   error
+	historyOwner string
+
 	createdOwner string
 	createdBody  string
 	created      int
@@ -48,6 +52,33 @@ func (f *fakeEssayStore) CreateEssayAnswer(_ context.Context, owner, _, body str
 	f.created++
 	f.createdOwner, f.createdBody = owner, body
 	return "answer-1", nil
+}
+
+// 採点履歴。ownerID が一致するものだけを返す（他人の解答を返さないことの確認用）。
+func (f *fakeEssayStore) ListEssayHistory(_ context.Context, owner string) ([]store.EssayHistoryItem, error) {
+	if f.historyErr != nil {
+		return nil, f.historyErr
+	}
+	f.historyOwner = owner
+	var out []store.EssayHistoryItem
+	for _, d := range f.history {
+		if d.owner == owner {
+			out = append(out, d.EssayHistoryItem)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeEssayStore) GetEssayHistory(_ context.Context, owner, id string) (store.EssayHistoryDetail, error) {
+	if f.historyErr != nil {
+		return store.EssayHistoryDetail{}, f.historyErr
+	}
+	for _, d := range f.history {
+		if d.owner == owner && d.ID == id {
+			return d.EssayHistoryDetail, nil
+		}
+	}
+	return store.EssayHistoryDetail{}, store.ErrNotFound
 }
 
 func (f *fakeEssayStore) TodayUsage(context.Context, string, time.Time) (store.Usage, error) {
