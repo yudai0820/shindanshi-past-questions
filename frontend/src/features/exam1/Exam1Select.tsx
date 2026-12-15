@@ -1,10 +1,48 @@
-"use client";
-
 import Link from "next/link";
-import { useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { notFound } from "next/navigation";
+import { examFormatLabel, findSubject, totalQuestions } from "./selection";
 import type { Subject, YearSummary } from "./types";
+
+// スマホファースト：科目一覧（/exam1）と年度一覧（/exam1/[subjectId]）を別の画面にする。
+// PC でも同じレイアウトを中央に表示する。科目と年度はサーバーで取得済みのものを受け取る。
+
+function SubjectGrid({
+  subjects,
+  yearsBySubject,
+}: {
+  subjects: Subject[];
+  yearsBySubject: Record<number, YearSummary[] | null>;
+}) {
+  return (
+    <ul className="grid grid-cols-2 gap-3">
+      {subjects.map((s) => {
+        const format = examFormatLabel(s.name);
+        const total = totalQuestions(yearsBySubject[s.id]);
+        return (
+          <li key={s.id}>
+            <Link
+              href={`/exam1/${s.id}`}
+              prefetch
+              className="flex h-full min-h-28 flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3 active:bg-accent"
+            >
+              <span className="text-base leading-snug font-bold text-foreground">
+                {s.name}
+              </span>
+              <span className="flex flex-col gap-0.5">
+                {format && (
+                  <span className="text-xs text-muted-foreground">{format}</span>
+                )}
+                <span className="text-xs font-medium text-primary">
+                  {total === null ? "準備中" : `収録 ${total}問`}
+                </span>
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function YearList({
   subjectId,
@@ -26,11 +64,11 @@ function YearList({
           <Link
             href={`/exam1/${subjectId}/${y.year}`}
             prefetch
-            className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 text-base font-medium text-primary"
+            className="flex min-h-14 items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 text-base font-bold text-foreground active:bg-accent"
           >
             <span>{y.yearLabel}</span>
             <span className="text-sm font-normal text-muted-foreground">
-              {y.questionCount}問
+              {y.questionCount}問 ›
             </span>
           </Link>
         </li>
@@ -39,7 +77,6 @@ function YearList({
   );
 }
 
-/** 科目と年度の一覧はサーバーで取得済みのものを props で受け取る（読み込み待ちなし）。 */
 export function Exam1Select({
   subjects,
   yearsBySubject,
@@ -49,56 +86,30 @@ export function Exam1Select({
   yearsBySubject: Record<number, YearSummary[] | null>;
   initialSubjectId?: number | null;
 }) {
-  const [subjectId, setSubjectId] = useState<number | null>(initialSubjectId);
+  if (initialSubjectId === null) {
+    return (
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 py-6">
+        <h1 className="text-xl font-bold">1次試験　科目を選ぶ</h1>
+        <SubjectGrid subjects={subjects} yearsBySubject={yearsBySubject} />
+      </main>
+    );
+  }
 
+  const subject = findSubject(subjects, initialSubjectId);
+  if (!subject) notFound();
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
-      <header className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">中小企業診断士試験対策 1次試験</p>
-        <h1 className="text-2xl font-bold">過去問を解く</h1>
-        <p className="text-muted-foreground">科目と年度を選んでください。</p>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 py-6">
+      <header className="flex flex-col gap-1">
+        <Link
+          href="/exam1"
+          className="flex min-h-11 items-center text-sm font-medium text-primary"
+        >
+          ‹ 科目を選び直す
+        </Link>
+        <h1 className="text-xl font-bold">{subject.name}</h1>
+        <p className="text-sm text-muted-foreground">年度を選んでください</p>
       </header>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="font-semibold">科目</h2>
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {subjects.map((s) => {
-            const selected = s.id === subjectId;
-            return (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setSubjectId(s.id)}
-                  className="w-full text-left"
-                >
-                  <Card
-                    size="sm"
-                    className={cn("min-h-11", selected && "ring-2 ring-primary")}
-                  >
-                    <CardContent className="flex min-h-11 items-center">
-                      <span className={cn(selected && "font-bold")}>
-                        {s.name}
-                      </span>
-                    </CardContent>
-                  </Card>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {subjectId !== null && (
-        <section className="flex flex-col gap-3">
-          <h2 className="font-semibold">年度</h2>
-          <YearList
-            key={subjectId}
-            subjectId={subjectId}
-            years={yearsBySubject[subjectId]}
-          />
-        </section>
-      )}
+      <YearList subjectId={subject.id} years={yearsBySubject[subject.id]} />
     </main>
   );
 }

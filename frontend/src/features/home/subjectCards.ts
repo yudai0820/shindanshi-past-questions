@@ -31,7 +31,7 @@ export function buildSubjectCards(
       id: s.id,
       name: s.name,
       state,
-      href: state === "available" ? `/exam1?subject=${s.id}` : null,
+      href: state === "available" ? `/exam1/${s.id}` : null,
     };
   });
 }

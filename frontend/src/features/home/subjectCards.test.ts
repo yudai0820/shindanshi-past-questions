@@ -30,7 +30,7 @@ describe("buildSubjectCards", () => {
     const cards = buildSubjectCards(subjects, { 1: [year], 2: [] });
     expect(cards[0]).toMatchObject({
       state: "available",
-      href: "/exam1?subject=1",
+      href: "/exam1/1",
     });
     expect(cards[1]).toMatchObject({ state: "empty", href: null });
     expect(cards[2]).toMatchObject({ state: "loading", href: null });
