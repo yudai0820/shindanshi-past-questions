@@ -302,9 +302,6 @@ export function Exam1Practice({
               );
             })}
           </ul>
-          <p className="hidden text-sm text-muted-foreground lg:block">
-            キーボード：1〜{question.choices.length} で選択、Enter で次の問題へ
-          </p>
         </div>
 
         {answered && (
