@@ -149,24 +149,31 @@ func charLimit(s string) int {
 }
 
 // joinParagraphs は与件文の行をつなぐ。
-// PDF のレイアウトのずれで行ごとに字下げが少し違うため、最も多い字下げ（本文の基準）より深く、
+// PDF のレイアウトのずれで行ごとに字下げが少し違うため、最も多い字下げ（本文の基準）より2以上深く、
 // かつ直前の行が文の終わり（。」）で終わっている行だけを段落の書き出しとみなして改行する。
-// ふりがな（ルビ）だけの行は取り除く。
+// ふりがな（ルビ）だけの行は取り除く。ルビは漢字の上に置かれるため、本文の基準より大きく字下げされた行だけを対象にする
+// （折り返しでひらがなだけになった本文の行を消さないため）。
 func joinParagraphs(lines []string) string {
-	var kept []string
+	var nonEmpty []string
 	for _, l := range lines {
+		if strings.TrimSpace(strings.Trim(l, "　")) != "" {
+			nonEmpty = append(nonEmpty, l)
+		}
+	}
+	base := modeIndent(nonEmpty)
+	var kept []string
+	for _, l := range nonEmpty {
 		t := strings.TrimSpace(strings.Trim(l, "　"))
-		if t == "" || isRubyLine(t) {
+		if isRubyLine(t) && indentWidth(l) >= base+rubyMinExtraIndent {
 			continue
 		}
 		kept = append(kept, l)
 	}
-	base := modeIndent(kept)
 	var b strings.Builder
 	prevEnd := true
 	for _, l := range kept {
 		t := strings.TrimSpace(strings.Trim(l, "　"))
-		if b.Len() > 0 && prevEnd && indentWidth(l) > base {
+		if b.Len() > 0 && prevEnd && indentWidth(l) >= base+paragraphMinExtraIndent {
 			b.WriteString("\n")
 		}
 		b.WriteString(t)
@@ -174,6 +181,12 @@ func joinParagraphs(lines []string) string {
 	}
 	return b.String()
 }
+
+// paragraphMinExtraIndent は、段落の書き出しとみなす字下げの深さ（本文の基準との差）。1つだけのずれはレイアウトの誤差とみなす。
+const paragraphMinExtraIndent = 2
+
+// rubyMinExtraIndent は、ルビの行とみなす字下げの深さ（本文の基準との差）。
+const rubyMinExtraIndent = 4
 
 // indentWidth は行頭の空白の幅（全角の空白は2）。
 func indentWidth(l string) int {
