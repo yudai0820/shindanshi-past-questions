@@ -107,6 +107,18 @@ ORDER BY q.number, COALESCE(q.sub_number, 0), q.id,
 	}
 	defer rows.Close()
 
+	questions, err := scanQuestions(rows)
+	if err != nil {
+		return nil, err
+	}
+	if len(questions) == 0 {
+		return nil, ErrNotFound
+	}
+	return questions, nil
+}
+
+// scanQuestions は「問題 × 選択肢」の行（問題ごとに連続して並んでいること）を問題の一覧にまとめる。
+func scanQuestions(rows *sql.Rows) ([]Question, error) {
 	questions := []Question{}
 	for rows.Next() {
 		var (
@@ -132,9 +144,6 @@ ORDER BY q.number, COALESCE(q.sub_number, 0), q.id,
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("store: list questions: %w", err)
-	}
-	if len(questions) == 0 {
-		return nil, ErrNotFound
 	}
 	return questions, nil
 }

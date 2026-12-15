@@ -38,7 +38,7 @@ export async function saveAnswer(
 export class ApiError extends Error {}
 
 /** 404 のとき null を返す。それ以外の失敗は ApiError。 */
-async function getJSON<T>(path: string): Promise<T | null> {
+export async function getJSON<T>(path: string): Promise<T | null> {
   let res: Response;
   try {
     res = await fetch(path, { headers: { Accept: "application/json" } });

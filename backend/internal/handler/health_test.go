@@ -20,6 +20,7 @@ type fakeStore struct {
 	subjectList []store.Subject
 	yearList    []store.YearSummary
 	questions   []store.Question
+	stats       []store.SubjectStats
 
 	key     store.QuestionKey
 	saved   *[]savedAnswer
@@ -52,6 +53,14 @@ func (f fakeStore) SaveAnswer(ctx context.Context, ownerID, questionID, label st
 		*f.saved = append(*f.saved, savedAnswer{ownerID, questionID, label, ok})
 	}
 	return f.saveErr
+}
+
+func (f fakeStore) GetSubjectStats(context.Context, string) ([]store.SubjectStats, error) {
+	return f.stats, f.err
+}
+
+func (f fakeStore) ListReviewQuestions(context.Context, string, int) ([]store.Question, error) {
+	return f.questions, f.err
 }
 
 func (f fakeStore) CountSubjects(context.Context) (int, error) {

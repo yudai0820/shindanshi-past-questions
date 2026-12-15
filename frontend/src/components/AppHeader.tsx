@@ -8,7 +8,7 @@ import { isCurrent } from "@/lib/nav";
 const NAV_ITEMS = [
   { href: "/exam1", label: "1次試験" },
   { href: "/exam2", label: "2次試験" },
-  { href: "/history", label: "学習履歴" },
+  { href: "/me", label: "学習履歴" },
 ];
 
 export function AppHeader() {

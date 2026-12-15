@@ -144,6 +144,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /me/stats:
+    get:
+      operationId: getMyStats
+      summary: 科目ごとの解答数・正答数
+      description: |
+        ゲストID は Cookie（guest_id）からサーバー側で取り出す（Cookie は発行しない）。
+        同じ問題を複数回解いた場合は直近の解答で数える。Cookie がなければ空配列を返す。
+      tags: [exam1]
+      responses:
+        "200":
+          description: 科目の表示順の統計（解答がない科目は 0）
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subjects]
+                properties:
+                  subjects:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SubjectStats"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /me/review:
+    get:
+      operationId: getMyReview
+      summary: 直近の解答が不正解の問題（解き直し用）
+      description: |
+        ゲストID は Cookie（guest_id）からサーバー側で取り出す。年度の新しい順・番号順。
+        該当がない、または Cookie がなければ空配列を返す。
+      tags: [exam1]
+      parameters:
+        - name: subjectId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: 問題（形式は問題取得 API と同じ）
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questions]
+                properties:
+                  questions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Question"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   securitySchemes:
     basicAuth:
@@ -268,6 +325,20 @@ components:
         answerLabel:
           type: string
           description: 正解の記号
+    SubjectStats:
+      type: object
+      required: [subject_id, name, answered, correct]
+      properties:
+        subject_id:
+          type: integer
+        name:
+          type: string
+        answered:
+          type: integer
+          description: 解答した問題数（問題ごとに直近の解答）
+        correct:
+          type: integer
+          description: そのうち直近の解答が正解の問題数
     Health:
       type: object
       required: [status, database, subjects]
