@@ -9,8 +9,9 @@ const notoSansJP = Noto_Sans_JP({
 });
 
 export const metadata: Metadata = {
-  title: "診断士 過去問トレーニング",
-  description: "中小企業診断士 第1次試験の過去問を科目・年度ごとに演習できるアプリ",
+  title: "中小企業診断士試験対策",
+  description:
+    "中小企業診断士試験の対策アプリ。1次試験の過去問演習と、2次試験の記述解答の AI 採点ができます",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

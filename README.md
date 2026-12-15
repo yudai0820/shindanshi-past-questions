@@ -1,4 +1,4 @@
-# 診断士 過去問トレーニング
+# 中小企業診断士試験対策
 
 中小企業診断士試験の対策 Web アプリです。アプリ開発講座の卒業制作（提出期限 2027-01-24）。
 
@@ -88,7 +88,8 @@ go -C backend run ./cmd/importer --subject C --year 2026 \
 ```
 
 - 出力は件数・照合結果・取り込めなかった問題の番号と理由だけです（問題文は出しません）
-- 本番への取り込みは GitHub Actions で行います
+- 本番への取り込みは GitHub Actions で行います（1次：`Import past questions`、2次：`Import 2nd-stage cases`。どちらも手動実行で、既定は dry-run）
+- 2次の事例は `go -C backend run ./cmd/caseimporter --case A --year 2026 --pdf <問題 PDF> --source-url <URL> --dry-run` で取り込みます
 
 ### 解説の作成
 

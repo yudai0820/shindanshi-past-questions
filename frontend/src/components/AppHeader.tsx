@@ -20,7 +20,7 @@ export function AppHeader() {
           href="/"
           className="flex min-h-11 items-center text-base font-bold text-foreground"
         >
-          診断士 過去問トレーニング
+          中小企業診断士試験対策
         </Link>
         <nav aria-label="メイン" className="flex flex-wrap gap-x-6">
           {NAV_ITEMS.map((item) => {
