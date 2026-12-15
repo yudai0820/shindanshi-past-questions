@@ -445,8 +445,8 @@ erDiagram
 | GET | `/api/subjects/{subjectId}/years` | その科目で問題がある年度と問題数（実装済み） | W2 |
 | GET | `/api/subjects/{subjectId}/years/{year}/questions` | 問題一覧。演習画面で解答直後に正誤を出すため、正解の記号も含める（実装済み） | W2 |
 | POST | `/api/answers` | 解答を記録し、正誤・正解の記号を返す（実装済み。ボディは `questionId`・`choiceLabel`。解説は未対応） | W2 |
-| GET | `/api/me/stats` | 科目別の解答数・正答率 | W4 |
-| GET | `/api/me/review` | 直近で不正解だった問題 | W4 |
+| GET | `/api/me/stats` | 科目別の解答数・正答数。問題ごとに直近の解答で数える。Cookie がなければ空（実装済み） | W4 |
+| GET | `/api/me/review?subjectId=` | 直近で不正解だった問題。形式は問題一覧と同じ（実装済み） | W4 |
 | GET | `/api/cases?year=` | 2次の事例一覧 | W3 |
 | GET | `/api/cases/{id}` | 事例詳細（与件文・設問・制限字数） | W3 |
 | POST | `/api/essay-answers` | 記述解答を保存し、AI 採点結果を返す | W3 |

@@ -116,6 +116,12 @@ func (h *handlers) listQuestions(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, "list questions", err)
 		return
 	}
+	writeJSON(w, http.StatusOK, struct {
+		Questions []questionJSON `json:"questions"`
+	}{toQuestionsJSON(questions)})
+}
+
+func toQuestionsJSON(questions []store.Question) []questionJSON {
 	out := make([]questionJSON, len(questions))
 	for i, q := range questions {
 		choices := make([]choiceJSON, len(q.Choices))
@@ -127,7 +133,5 @@ func (h *handlers) listQuestions(w http.ResponseWriter, r *http.Request) {
 			Points: q.Points, Choices: choices, AnswerLabel: q.AnswerLabel, HasFigure: q.HasFigure,
 		}
 	}
-	writeJSON(w, http.StatusOK, struct {
-		Questions []questionJSON `json:"questions"`
-	}{out})
+	return out
 }
