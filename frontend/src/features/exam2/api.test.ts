@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getCase, getUsage, scoreAnswer } from "./api";
+import { getUsage, scoreAnswer } from "./api";
 import { ScoreError } from "./scoreError";
 
 function mockFetch(status: number, body: unknown) {
@@ -39,11 +39,7 @@ describe("scoreAnswer", () => {
   });
 });
 
-describe("getCase / getUsage", () => {
-  it("存在しない事例は null", async () => {
-    mockFetch(404, { error: { code: "not_found", message: "m" } });
-    await expect(getCase("c1")).resolves.toBeNull();
-  });
+describe("getUsage", () => {
   it("回数を取得できなければ null", async () => {
     mockFetch(500, {});
     await expect(getUsage()).resolves.toBeNull();

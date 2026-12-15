@@ -82,9 +82,3 @@ export function toCaseData(c: ApiCaseDetail): CaseData {
 export function sortCases(cases: CaseSummary[]): CaseSummary[] {
   return [...cases].sort((a, b) => b.year - a.year || a.number - b.number);
 }
-
-/** クエリの case（1〜4）を事例番号に直す。不正な値は null。 */
-export function parseCaseParam(value: string | string[] | undefined): number | null {
-  if (typeof value !== "string" || !/^[1-4]$/.test(value)) return null;
-  return Number(value);
-}

@@ -146,10 +146,11 @@ flowchart LR
   - 同一ドメインなので CORS 設定が不要（参考リポジトリの `rewrites` と同じ効果）
   - Go のサービスには `/api/health` のように**元のパスのまま**リクエストが届く
 - **データの取得方式**
-  - 変わらないデータ（科目・年度・1次の問題）は、Next.js のサーバーコンポーネントが backend から取得し（`"use cache"` + `cacheLife("hours")` で約 1 時間キャッシュ）、props で表示用コンポーネントに渡す。画面を開いた時点で表示済みになり、「読み込み中」は出ない。再取り込み後は時間経過で反映される
-  - サーバーから backend へは、`vercel.json` の frontend に設定した Services の**バインディング**（`BACKEND_URL`）の URL に `/api/...` をつないで呼ぶ。ローカルは `BACKEND_URL` 未設定なら `http://localhost:8080`（docker-compose は `http://backend:8080`）
+  - 変わらないデータ（科目・年度・1次の問題・2次の事例）は、**ビルド時に全ページを静的に生成（SSG）**し、CDN から配信する。対象：トップ・`/exam1`・`/exam1/[subjectId]`・`/exam1/[subjectId]/[year]`・`/exam2`・`/exam2/cases/[caseId]`。`generateStaticParams` ですべての科目×年度・事例を返す。取得は `"use cache"` + `cacheLife("max")` で、`server.ts` の関数から行い、props で表示用コンポーネントに渡す。`connection()` と `searchParams` は使わない（選択状態は URL のパスで表す。2次のトップの事例カードは `/exam2#case-N`）。存在しない科目・年度・事例は 404
+  - **データの更新は再デプロイで反映する**。データを取り込んだ後は `main` へのマージ（再デプロイ）が必要
+  - **ビルド時の取得元**（`src/lib/dataSource.ts`）：Vercel のビルド（`VERCEL=1`）は公開中の本番 API（`BUILD_API_BASE_URL`、未設定なら `https://shindanshi-past-questions.vercel.app`）から取得する。Basic 認証の値は `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD`（Production の環境変数はビルド時にも読める）。取得に失敗したらビルドを失敗させる（空のページを焼き込まない）。Vercel 以外で `BUILD_API_BASE_URL` 未設定のビルド（CI など）は、リポジトリ内のダミーのデータ（`src/lib/dummyData.ts`）を使う。ローカルで実データを使うときは `BUILD_API_BASE_URL=http://localhost:8080`
+  - 実行時（ビルド後に生成されていない科目・年度などの要求）にサーバーから backend へは、`vercel.json` の frontend に設定した Services の**バインディング**（`BACKEND_URL`）の URL に `/api/...` をつないで呼ぶ。ローカルは `BACKEND_URL` 未設定なら `http://localhost:8080`（docker-compose は `http://backend:8080`）
   - backend は Basic 認証を確認するため、サーバーからの呼び出しには `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD`（両方設定時のみ）の Authorization ヘッダーを付ける。`server-only` でクライアントに渡らないようにする。取得関数は `src/features/<機能>/server.ts` にまとめる
-  - ビルド時は backend に繋がらないため、取得はリクエスト時（`connection()`）から始める
   - 利用者ごとのデータ（`/api/me/*`・解答の送信・採点）は、ブラウザから同一オリジンの `/api/*` を呼ぶ。1次の解答の送信はバックグラウンドで行い、正誤は送信を待たずに表示する（失敗時だけ控えめに表示）
 - 問題文中の図表画像は静的コンテンツなので `frontend/public/questions/` に置く（ストレージサービス不要）
 

@@ -54,7 +54,7 @@
 - 色は `docs/ui.md` のトークン（`bg-primary`・`text-muted-foreground`・`bg-success` など）で指定し、`text-white` や `#fff` のような直書きをしない
 - 画面のロジック（正誤判定・字数カウント・状態遷移など）は UI から切り出した関数にし、Vitest で単体テストを書く
 - 画面は機能ごとに `src/features/<機能>/` にまとめる。データの取得や採点の呼び出しは機能ごとに1か所の関数にまとめ、サンプルデータから API へ差し替えやすくする
-- 変わらないデータ（科目・年度・問題）はサーバーコンポーネントで `src/features/<機能>/server.ts` の関数から取得し（`"use cache"`）、props で渡す。`BACKEND_URL` と Basic 認証の値は `server-only` のコードだけで扱う
+- 変わらないデータ（科目・年度・問題）はサーバーコンポーネントで `src/features/<機能>/server.ts` の関数から取得し（`"use cache"`）、props で渡す。ページはビルド時に静的生成（`generateStaticParams`）し、`connection()` と `searchParams` は使わない。`BACKEND_URL`・`BUILD_API_BASE_URL` と Basic 認証の値は `server-only` のコードだけで扱う
 - 利用者ごとのデータ・解答の送信・採点は、ブラウザから同一オリジンの `/api/*` を使う（ローカルは `next.config.ts` の rewrites、本番は Vercel が転送）
 
 ## セキュリティ

@@ -2,6 +2,12 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { Exam2CaseLoader } from "@/features/exam2/Exam2CaseLoader";
+import { getCaseParams } from "@/features/exam2/server";
+
+// すべての事例をビルド時に静的生成する
+export async function generateStaticParams() {
+  return getCaseParams();
+}
 
 async function CaseLoader({
   params,
@@ -9,7 +15,7 @@ async function CaseLoader({
   params: PageProps<"/exam2/cases/[caseId]">["params"];
 }) {
   const { caseId } = await params;
-  // UUID の形式だけ受け付ける。事例はブラウザから API で取得する（存在しなければ 404）
+  // UUID の形式だけ受け付ける。存在しない事例は 404
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(caseId)) {
     notFound();
   }

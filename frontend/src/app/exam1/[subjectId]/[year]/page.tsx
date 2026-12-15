@@ -3,8 +3,13 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { Exam1Practice } from "@/features/exam1/Exam1Practice";
-import { getExam1Session } from "@/features/exam1/server";
+import { getExam1Session, getYearParams } from "@/features/exam1/server";
 import { cn } from "@/lib/utils";
+
+// すべての科目×年度をビルド時に静的生成する
+export async function generateStaticParams() {
+  return getYearParams();
+}
 
 async function Practice({
   params,

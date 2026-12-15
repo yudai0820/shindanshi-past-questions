@@ -18,8 +18,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## このリポジトリのデータ取得ルール
 
-- `cacheComponents` が有効。変わらないデータは `src/features/<機能>/server.ts` の `"use cache"` 付き関数（`cacheLife("hours")`）で取得し、サーバーコンポーネントから props で渡す。クライアントの `useLoad` で取得しない
-- backend の URL は `process.env.BACKEND_URL`（Vercel のバインディング）、未設定なら `http://localhost:8080`。Basic 認証の値を扱うファイルは `import "server-only"` を付ける
-- ビルド時は backend に繋がらないので、取得する関数は先頭で `await connection()`（`next/server`）を呼び、失敗した表示を静的 HTML に焼き込まない
-- `connection()` や `searchParams`・`params` を使う部分は `<Suspense>` で囲む
+- `cacheComponents` が有効。変わらないデータ（科目・年度・問題・事例）のページはビルド時に静的生成（SSG）する。取得は `src/features/<機能>/server.ts` の `"use cache"` 付き関数（`cacheLife("max")`）で行い、サーバーコンポーネントから props で渡す。クライアントの `useLoad` で取得しない。データの更新は再デプロイで反映する
+- 動的ルートは `generateStaticParams` ですべての科目×年度・事例を返す（取得は `server.ts` の `get*Params`）。`connection()` と `searchParams` は使わない（静的にならない）。選択状態は URL のパスで表す。存在しないものは `notFound()`
+- 取得元は `src/lib/dataSource.ts` の1か所で切り替える。ビルド時：Vercel（`VERCEL=1`）または `BUILD_API_BASE_URL` 設定時は本番 API（未設定なら `https://shindanshi-past-questions.vercel.app`、失敗したらビルドを失敗させる）、それ以外（CI）はダミーのデータ（`src/lib/dummyData.ts`）。実行時は `process.env.BACKEND_URL`（Vercel のバインディング）、未設定なら `http://localhost:8080`。Basic 認証の値を扱うファイルは `import "server-only"` を付ける
+- `params` を使う部分や `usePathname` を使う `AppHeader` は `<Suspense>` で囲む
 - 利用者ごとのデータ・解答の送信は、ブラウザから `/api/*` を呼ぶ

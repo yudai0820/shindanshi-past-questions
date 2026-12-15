@@ -1,26 +1,16 @@
-"use client";
-
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useLoad } from "../exam1/useLoad";
-import { getCase } from "./api";
 import { Exam2Workspace } from "./Exam2Workspace";
+import { getCase } from "./server";
 
-export function Exam2CaseLoader({ caseId }: { caseId: string }) {
-  const state = useLoad(caseId, () => getCase(caseId));
-
-  if (state.status === "loading") {
-    return (
-      <main className="mx-auto flex w-full max-w-md flex-1 px-4 py-6">
-        <p role="status" className="text-muted-foreground">
-          事例を読み込み中です…
-        </p>
-      </main>
-    );
-  }
-  if (state.status === "error") {
+/** 事例の与件文と設問をサーバーで取得（ビルド時に静的生成）して画面に渡す。存在しなければ 404。 */
+export async function Exam2CaseLoader({ caseId }: { caseId: string }) {
+  let data;
+  try {
+    data = await getCase(caseId);
+  } catch {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 py-6">
         <p role="alert">事例を取得できませんでした。時間をおいてやり直してください。</p>
@@ -30,6 +20,6 @@ export function Exam2CaseLoader({ caseId }: { caseId: string }) {
       </main>
     );
   }
-  if (state.data === null || state.data.questions.length === 0) notFound();
-  return <Exam2Workspace data={state.data} />;
+  if (data === null || data.questions.length === 0) notFound();
+  return <Exam2Workspace data={data} />;
 }

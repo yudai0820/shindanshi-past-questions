@@ -27,7 +27,7 @@
 |---|---|
 | フロントエンド | Next.js 16（App Router）/ TypeScript / Tailwind CSS 4 / shadcn/ui / Noto Sans JP |
 | フロントのテスト | Vitest |
-| データの取得 | 科目・年度・問題はサーバーコンポーネントで取得して約 1 時間キャッシュ（`BACKEND_URL` は Vercel のバインディングが注入、未設定なら `http://localhost:8080`） |
+| データの取得 | 科目・年度・問題・事例はビルド時に静的生成（SSG）。ビルド時は本番 API（`BUILD_API_BASE_URL`、Vercel 以外で未設定ならダミーのデータ）から取得し、取得に失敗したらビルドが失敗する。データを更新したら再デプロイが必要。実行時の取得は `BACKEND_URL`（Vercel のバインディングが注入、未設定なら `http://localhost:8080`） |
 | バックエンド | Go 1.27（標準 `net/http`）/ pgx v5 |
 | DB | Postgres（本番：Supabase、ローカル：Docker） |
 | マイグレーション | golang-migrate（本番は、`backend/db/migrations/` を変更した PR を `main` にマージしたときに GitHub Actions で適用） |

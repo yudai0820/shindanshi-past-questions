@@ -1,36 +1,14 @@
-import { Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
-import { parseCaseParam } from "@/features/exam2/convert";
 import { Exam2Select } from "@/features/exam2/Exam2Select";
+import { getCases } from "@/features/exam2/server";
 
-async function Exam2Content({
-  searchParams,
-}: {
-  searchParams: Promise<{ case?: string | string[] }>;
-}) {
-  const { case: caseParam } = await searchParams;
-  return <Exam2Select initialCaseNumber={parseCaseParam(caseParam)} />;
-}
-
-export default function Exam2Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ case?: string | string[] }>;
-}) {
+// 事例の一覧はビルド時に取得して静的に生成する。取得に失敗したらビルドが失敗する
+export default async function Exam2Page() {
+  const cases = await getCases();
   return (
     <>
       <AppHeader />
-      <Suspense
-        fallback={
-          <main className="mx-auto w-full max-w-md flex-1 px-4 py-6">
-            <p role="status" className="text-muted-foreground">
-              読み込み中です…
-            </p>
-          </main>
-        }
-      >
-        <Exam2Content searchParams={searchParams} />
-      </Suspense>
+      <Exam2Select cases={cases} />
     </>
   );
 }
