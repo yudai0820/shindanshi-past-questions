@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,17 +9,20 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { canScore, countChars, isOverLimit } from "./answer";
-import { scoreAnswer } from "./scoring";
+import { countChars, isOverLimit } from "./answer";
+import { getUsage, scoreAnswer } from "./api";
+import { ScoreError } from "./scoreError";
 import {
   editAnswer,
+  failScoring,
   finishScoring,
   initialQuestionState,
   rewrite,
   startScoring,
   type QuestionState,
 } from "./state";
-import type { CaseData, Rating } from "./types";
+import type { CaseData, Rating, Usage } from "./types";
+import { consumeOne, exhausted, remainingText, scoreAvailability } from "./usage";
 
 const RATING_VIEW: Record<Rating, { mark: string; text: string; className: string }> = {
   good: { mark: "◎", text: "良い", className: "bg-success-soft text-success" },
@@ -33,11 +36,23 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
   const [tab, setTab] = useState<PanelTab>("question");
   const [index, setIndex] = useState(0);
   const [states, setStates] = useState<Record<string, QuestionState>>({});
+  const [usage, setUsage] = useState<Usage | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getUsage().then((u) => {
+      if (!cancelled) setUsage(u);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const question = data.questions[index];
   const state = states[question.id] ?? initialQuestionState;
   const count = countChars(state.text);
   const over = isOverLimit(state.text, question.limit);
+  const availability = scoreAvailability(usage, state.text, question.limit);
   const isLast = index === data.questions.length - 1;
 
   function update(id: string, fn: (s: QuestionState) => QuestionState) {
@@ -47,10 +62,23 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
   async function handleScore() {
     const id = question.id;
     const text = state.text;
-    if (!canScore(text, question.limit)) return;
+    if (!availability.canScore) return;
     update(id, (s) => startScoring(s, question.limit));
-    const result = await scoreAnswer({ caseId: data.id, questionId: id, answer: text });
-    update(id, (s) => finishScoring(s, result));
+    try {
+      const result = await scoreAnswer({ questionId: id, answer: text });
+      update(id, (s) => finishScoring(s, result));
+      setUsage((u) => consumeOne(u));
+    } catch (e) {
+      const err = e instanceof ScoreError ? e : null;
+      update(id, (s) => failScoring(s, err?.message ?? "採点できませんでした。"));
+      if (err?.kind === "rate_limited") setUsage((u) => exhausted(u));
+      // 失敗した採点も回数に含まれる（サーバー側で数えている）
+      else if (err?.kind === "failed") setUsage((u) => consumeOne(u));
+    }
+    // 正確な残り回数を取り直す
+    void getUsage().then((u) => {
+      if (u) setUsage(u);
+    });
   }
 
   return (
@@ -59,8 +87,8 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
         <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-2 px-4 pt-2 sm:px-6">
           <div className="flex items-center gap-1">
             <Link
-              href="/"
-              aria-label="トップに戻る"
+              href="/exam2"
+              aria-label="事例の選択に戻る"
               className="flex min-h-11 min-w-11 items-center justify-center text-foreground"
             >
               <span aria-hidden="true">←</span>
@@ -69,9 +97,6 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
               <span className="text-base font-bold">{data.title}</span>
               <span className="text-sm text-muted-foreground">{data.year}</span>
             </div>
-            <Badge variant="outline" className="ml-auto">
-              サンプル
-            </Badge>
           </div>
           <Tabs value={tab} onValueChange={(v) => setTab(v as PanelTab)} className="lg:hidden">
             <TabsList variant="line" className="w-full group-data-horizontal/tabs:h-12">
@@ -110,16 +135,16 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
             tab === "question" ? "flex" : "hidden",
           )}
         >
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {data.questions.map((q, i) => (
               <Button
                 key={q.id}
                 variant={i === index ? "default" : "outline"}
-                className="min-h-11 flex-1"
+                className="min-h-11 flex-1 whitespace-normal"
                 aria-current={i === index ? "true" : undefined}
                 onClick={() => setIndex(i)}
               >
-                第{q.number}問
+                {q.label}
               </Button>
             ))}
           </div>
@@ -127,7 +152,7 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
           <Card>
             <CardHeader>
               <CardTitle className="text-primary">
-                第{question.number}問（配点{question.points}点）
+                {question.label}（配点{question.points}点）
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -167,12 +192,22 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
               <Button
                 size="lg"
                 className="min-h-11 w-full"
-                disabled={!canScore(state.text, question.limit)}
+                disabled={!availability.canScore}
                 onClick={handleScore}
               >
                 AI で採点する
               </Button>
-              <RemainingNote />
+              {state.error && (
+                <p role="alert" className="rounded-lg bg-incorrect-soft p-3 text-sm text-incorrect">
+                  {state.error}
+                </p>
+              )}
+              {!availability.canScore && availability.reason && (
+                <p role="alert" className="text-sm text-incorrect">
+                  {availability.reason}
+                </p>
+              )}
+              <RemainingNote usage={usage} />
             </div>
           )}
 
@@ -182,7 +217,7 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
                 <Button size="lg" className="min-h-11 w-full" disabled>
                   採点中…
                 </Button>
-                <RemainingNote />
+                <RemainingNote usage={usage} />
               </div>
               <Card aria-busy="true" aria-label="採点結果を準備中">
                 <CardContent className="flex flex-col gap-4">
@@ -276,7 +311,7 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
                     次の設問へ
                   </Button>
                 </div>
-                <RemainingNote />
+                <RemainingNote usage={usage} />
               </div>
             </>
           )}
@@ -286,10 +321,8 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
   );
 }
 
-function RemainingNote() {
-  return (
-    <span className="text-center text-sm text-muted-foreground">
-      サンプルのため回数の制限はありません
-    </span>
-  );
+function RemainingNote({ usage }: { usage: Usage | null }) {
+  const text = remainingText(usage);
+  if (text === null) return null;
+  return <span className="text-center text-sm text-muted-foreground">{text}</span>;
 }

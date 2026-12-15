@@ -14,7 +14,6 @@ export type ScoringResult = {
 };
 
 export type ScoringInput = {
-  caseId: string;
   questionId: string;
   answer: string;
 };
@@ -22,6 +21,9 @@ export type ScoringInput = {
 export type Question = {
   id: string;
   number: number;
+  subNumber: number | null;
+  /** 表示名。例：第1問（設問2） */
+  label: string;
   points: number;
   limit: number;
   text: string;
@@ -33,4 +35,21 @@ export type CaseData = {
   year: string;
   paragraphs: string[];
   questions: Question[];
+};
+
+/** 事例の選択画面用 */
+export type CaseSummary = {
+  id: string;
+  year: number;
+  yearLabel: string;
+  number: number;
+  /** 例：事例Ⅰ */
+  name: string;
+  title: string;
+};
+
+/** 本日の残り採点回数 */
+export type Usage = {
+  remainingToday: number;
+  limitPerDay: number;
 };
