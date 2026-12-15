@@ -149,7 +149,7 @@ func charLimit(s string) int {
 }
 
 // joinParagraphs は与件文の行をつなぐ。
-// PDF のレイアウトのずれで行ごとに字下げが少し違うため、最も多い字下げ（本文の基準）より2以上深く、
+// PDF のレイアウトのずれで行ごとに字下げが少し違うため、最も多い字下げ（本文の基準）より深く、
 // かつ直前の行が文の終わり（。」）で終わっている行だけを段落の書き出しとみなして改行する。
 // ふりがな（ルビ）だけの行は取り除く。ルビは漢字の上に置かれるため、本文の基準より大きく字下げされた行だけを対象にする
 // （折り返しでひらがなだけになった本文の行を消さないため）。
@@ -182,8 +182,9 @@ func joinParagraphs(lines []string) string {
 	return b.String()
 }
 
-// paragraphMinExtraIndent は、段落の書き出しとみなす字下げの深さ（本文の基準との差）。1つだけのずれはレイアウトの誤差とみなす。
-const paragraphMinExtraIndent = 2
+// paragraphMinExtraIndent は、段落の書き出しとみなす字下げの深さ（本文の基準との差）。
+// 公式の PDF では、段落の書き出しの全角の字下げが pdftotext -layout で1つ深い字下げになる。
+const paragraphMinExtraIndent = 1
 
 // rubyMinExtraIndent は、ルビの行とみなす字下げの深さ（本文の基準との差）。
 const rubyMinExtraIndent = 4

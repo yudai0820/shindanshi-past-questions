@@ -147,16 +147,15 @@ func TestIsRubyLine(t *testing.T) {
 
 func TestJoinParagraphsKeepsHiraganaOnlyWrappedLine(t *testing.T) {
 	// 折り返しでひらがなだけになった本文の行（字下げは本文と同じ）は消さない。
-	// 文中の「。」の直後の折り返しで字下げが1つずれても、段落の書き出し（字下げが深い）でなければ分けない
+	// 字下げが深くても、直前の行が文の途中で終わっていれば段落を分けない
 	lines := []string{
 		"  Ａ社は新しい商品を開発",
 		"  していきたい",
 		"  と考えている。社長は",
-		"  地元の出身である。",
-		"   従業員は20名である。",
+		"   地元の出身である。",
 	}
 	got := joinParagraphs(lines)
-	want := "Ａ社は新しい商品を開発していきたいと考えている。社長は地元の出身である。従業員は20名である。"
+	want := "Ａ社は新しい商品を開発していきたいと考えている。社長は地元の出身である。"
 	if got != want {
 		t.Errorf("\n got %q\nwant %q", got, want)
 	}
