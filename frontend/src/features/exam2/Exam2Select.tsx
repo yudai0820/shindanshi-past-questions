@@ -1,24 +1,13 @@
-"use client";
-
 import Link from "next/link";
-import { useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
-import { useLoad } from "../exam1/useLoad";
-import { getCases } from "./api";
 import { caseName } from "./convert";
 import { casesByNumber } from "./select";
+import type { CaseSummary } from "./types";
 
 const CASE_NUMBERS = [1, 2, 3, 4];
 
-export function Exam2Select({
-  initialCaseNumber = null,
-}: {
-  initialCaseNumber?: number | null;
-}) {
-  const [number, setNumber] = useState<number | null>(initialCaseNumber);
-  const state = useLoad("cases", getCases);
-
+// 事例ごとに年度の一覧を並べる（ビルド時に静的生成。選択状態を持たないので 1 タップで進める）。
+// トップの事例カードは /exam2#case-N でその事例の位置へ移動する。
+export function Exam2Select({ cases }: { cases: CaseSummary[] }) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-6">
       <header className="flex flex-col gap-2">
@@ -27,50 +16,17 @@ export function Exam2Select({
         <p className="text-muted-foreground">事例と年度を選んでください。</p>
       </header>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-semibold">事例</h2>
-        <ul className="grid grid-cols-1 gap-2">
-          {CASE_NUMBERS.map((n) => {
-            const selected = n === number;
-            return (
-              <li key={n}>
-                <button
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setNumber(n)}
-                  className="w-full text-left"
-                >
-                  <Card size="sm" className={cn("min-h-11", selected && "ring-2 ring-primary")}>
-                    <CardContent className="flex min-h-11 items-center">
-                      <span className={cn(selected && "font-bold")}>{caseName(n)}</span>
-                    </CardContent>
-                  </Card>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {number !== null && (
-        <section className="flex flex-col gap-3">
-          <h2 className="font-semibold">年度</h2>
-          {state.status === "loading" && (
-            <p role="status" className="text-muted-foreground">
-              読み込み中です…
-            </p>
-          )}
-          {state.status === "error" && (
-            <p role="alert">事例を取得できませんでした。時間をおいてやり直してください。</p>
-          )}
-          {state.status === "done" && <YearList cases={casesByNumber(state.data, number)} />}
+      {CASE_NUMBERS.map((n) => (
+        <section key={n} id={`case-${n}`} className="flex scroll-mt-4 flex-col gap-3">
+          <h2 className="font-semibold">{caseName(n)}</h2>
+          <YearList cases={casesByNumber(cases, n)} />
         </section>
-      )}
+      ))}
     </main>
   );
 }
 
-function YearList({ cases }: { cases: ReturnType<typeof casesByNumber> }) {
+function YearList({ cases }: { cases: CaseSummary[] }) {
   if (cases.length === 0) {
     return <p className="text-muted-foreground">この事例は準備中です</p>;
   }
@@ -80,6 +36,7 @@ function YearList({ cases }: { cases: ReturnType<typeof casesByNumber> }) {
         <li key={c.id}>
           <Link
             href={`/exam2/cases/${c.id}`}
+            prefetch
             className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 text-base font-medium text-primary"
           >
             <span>{c.yearLabel}</span>

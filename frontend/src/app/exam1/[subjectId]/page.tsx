@@ -2,6 +2,12 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { Exam1SelectLoader } from "@/features/exam1/Exam1SelectLoader";
+import { getSubjectParams } from "@/features/exam1/server";
+
+// すべての科目をビルド時に静的生成する
+export async function generateStaticParams() {
+  return getSubjectParams();
+}
 
 async function Content({
   params,

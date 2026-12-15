@@ -1,10 +1,12 @@
 // 1次の過去問をサーバー（サーバーコンポーネント）で取得する関数はここにまとめる。
-// 科目・年度・問題は変わらないデータなので、取得結果を約 1 時間キャッシュする。
+// 科目・年度・問題は変わらないデータなので、ビルド時に全ページを静的に生成（SSG）する。
+// ビルド時は公開中の本番 API（またはダミー）、実行時は BACKEND_URL から取得する（切り替えは lib/dataSource.ts）。
+// データの更新は再デプロイで反映するため、キャッシュの期限は長くする。
 // Basic 認証の値を扱うため、クライアントからは import できない。問題文はログに出さない。
 import "server-only";
 import { cacheLife } from "next/cache";
-import { connection } from "next/server";
-import { fetchBackendJSON, type BackendEnv } from "@/lib/backend";
+import { BackendError } from "@/lib/backend";
+import { fetchStaticJSON } from "@/lib/dataSource";
 import {
   toSubject,
   toYearSummary,
@@ -15,51 +17,35 @@ import {
 import { buildExam1Session } from "./session";
 import type { Exam1Session, Subject, YearSummary } from "./types";
 
-function env(): BackendEnv {
-  return {
-    BACKEND_URL: process.env.BACKEND_URL,
-    BASIC_AUTH_USER: process.env.BASIC_AUTH_USER,
-    BASIC_AUTH_PASSWORD: process.env.BASIC_AUTH_PASSWORD,
-  };
-}
-
-// 取得に失敗したときは例外になり、キャッシュされない
+// 取得に失敗したときは例外になり、キャッシュされず、ビルドも失敗する
 async function cachedGet<T>(path: string): Promise<T | null> {
   "use cache";
-  cacheLife("hours");
-  return fetchBackendJSON<T>(path, env());
+  cacheLife("max");
+  return fetchStaticJSON<T>(path, process.env);
 }
 
 export async function getSubjects(): Promise<Subject[]> {
-  // ビルド時は backend に繋がらないため、取得はリクエスト時から始める（失敗した表示を焼き込まない）
-  await connection();
   const data = await cachedGet<{ subjects: ApiSubject[] }>("/api/subjects");
-  return (data?.subjects ?? []).map(toSubject);
+  if (data === null) throw new BackendError("科目を取得できませんでした");
+  return data.subjects.map(toSubject);
 }
 
 /** 科目の年度一覧。科目が存在しなければ null。 */
 export async function getYears(
   subjectId: number,
 ): Promise<YearSummary[] | null> {
-  await connection();
   const data = await cachedGet<{ years: ApiYear[] }>(
     `/api/subjects/${subjectId}/years`,
   );
   return data ? data.years.map(toYearSummary) : null;
 }
 
-/** 全科目の年度一覧（科目 ID → 年度一覧）。1科目の取得失敗は null（準備中扱い）にする。 */
+/** 全科目の年度一覧（科目 ID → 年度一覧）。取得に失敗したら例外（ビルドも失敗させる）。 */
 export async function getYearsBySubject(
   subjects: Subject[],
 ): Promise<Record<number, YearSummary[] | null>> {
   const entries = await Promise.all(
-    subjects.map(async (s) => {
-      try {
-        return [s.id, await getYears(s.id)] as const;
-      } catch {
-        return [s.id, null] as const;
-      }
-    }),
+    subjects.map(async (s) => [s.id, await getYears(s.id)] as const),
   );
   return Object.fromEntries(entries);
 }
@@ -69,7 +55,6 @@ export async function getExam1Session(
   subjectId: number,
   year: number,
 ): Promise<Exam1Session | null> {
-  await connection();
   const [subjects, data] = await Promise.all([
     getSubjects(),
     cachedGet<{ questions: ApiQuestion[] }>(
@@ -77,4 +62,24 @@ export async function getExam1Session(
     ),
   ]);
   return buildExam1Session(subjects, data, subjectId, year);
+}
+
+/** ビルド時に生成する科目（generateStaticParams 用） */
+export async function getSubjectParams(): Promise<{ subjectId: string }[]> {
+  const subjects = await getSubjects();
+  return subjects.map((s) => ({ subjectId: String(s.id) }));
+}
+
+/** ビルド時に生成する科目×年度（generateStaticParams 用） */
+export async function getYearParams(): Promise<
+  { subjectId: string; year: string }[]
+> {
+  const subjects = await getSubjects();
+  const years = await getYearsBySubject(subjects);
+  return subjects.flatMap((s) =>
+    (years[s.id] ?? []).map((y) => ({
+      subjectId: String(s.id),
+      year: String(y.year),
+    })),
+  );
 }

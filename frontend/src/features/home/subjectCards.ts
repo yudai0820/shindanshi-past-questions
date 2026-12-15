@@ -8,5 +8,5 @@ export const EXAM2_CASES = [
 
 /** 事例カードの遷移先（事例の番号は 1 から） */
 export function exam2CaseHref(index: number): string {
-  return `/exam2?case=${index + 1}`;
+  return `/exam2#case-${index + 1}`;
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   caseName,
-  parseCaseParam,
   questionLabel,
   sortCases,
   splitParagraphs,
@@ -58,16 +57,5 @@ describe("sortCases", () => {
       toCaseSummary({ id: `${year}-${number}`, year, number, title: "" });
     const sorted = sortCases([c(2025, 2), c(2026, 1), c(2025, 1)]);
     expect(sorted.map((x) => x.id)).toEqual(["2026-1", "2025-1", "2025-2"]);
-  });
-});
-
-describe("parseCaseParam", () => {
-  it("1〜4 だけ受け付ける", () => {
-    expect(parseCaseParam("3")).toBe(3);
-    expect(parseCaseParam("0")).toBeNull();
-    expect(parseCaseParam("5")).toBeNull();
-    expect(parseCaseParam("1x")).toBeNull();
-    expect(parseCaseParam(["1"])).toBeNull();
-    expect(parseCaseParam(undefined)).toBeNull();
   });
 });
