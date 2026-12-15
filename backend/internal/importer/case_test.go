@@ -113,3 +113,34 @@ func TestParseCaseErrors(t *testing.T) {
 		t.Error("設問がないのにエラーにならない")
 	}
 }
+
+func TestJoinParagraphs(t *testing.T) {
+	// 架空の与件文。レイアウトのずれで字下げが1つずれた行・ルビだけの行・段落の書き出しを含む
+	lines := []string{
+		"   　Ａ社は架空の町で菓子を作る会社であり、土産",
+		"  品や贈答品を扱う。",
+		"                へい たん",
+		"   　社長は物流の兵站を見直したいと考えて",
+		"  いる。従業員は20名である。",
+		"  創業は100年前",
+		"   である。",
+	}
+	got := joinParagraphs(lines)
+	want := "Ａ社は架空の町で菓子を作る会社であり、土産品や贈答品を扱う。\n社長は物流の兵站を見直したいと考えている。従業員は20名である。創業は100年前である。"
+	if got != want {
+		t.Errorf("\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestIsRubyLine(t *testing.T) {
+	for _, s := range []string{"へい たん", "しょう ゆ", "おけ", "ぜい じゃく"} {
+		if !isRubyLine(s) {
+			t.Errorf("%q をルビとみなさない", s)
+		}
+	}
+	for _, s := range []string{"た。", "Ａ社は", "ことになったのである", ""} {
+		if isRubyLine(s) {
+			t.Errorf("%q をルビとみなした", s)
+		}
+	}
+}
