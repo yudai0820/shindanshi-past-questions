@@ -9,11 +9,29 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/yudai0820/shindanshi-past-questions/backend/internal/store"
 )
 
 type fakeStore struct {
 	subjects int
 	err      error
+
+	subjectList []store.Subject
+	yearList    []store.YearSummary
+	questions   []store.Question
+}
+
+func (f fakeStore) ListSubjects(context.Context) ([]store.Subject, error) {
+	return f.subjectList, f.err
+}
+
+func (f fakeStore) ListYears(context.Context, int) ([]store.YearSummary, error) {
+	return f.yearList, f.err
+}
+
+func (f fakeStore) ListQuestions(context.Context, int, int) ([]store.Question, error) {
+	return f.questions, f.err
 }
 
 func (f fakeStore) CountSubjects(context.Context) (int, error) {

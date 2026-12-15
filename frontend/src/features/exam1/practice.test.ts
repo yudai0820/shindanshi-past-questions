@@ -22,6 +22,10 @@ describe("selectChoice", () => {
     expect(currentAnswer(s)).toBe(1);
   });
 
+  it("5択の問題では 4（オ）を選べる", () => {
+    expect(currentAnswer(selectChoice(initialState(3), 4, 5))).toBe(4);
+  });
+
   it("範囲外の選択は無視する", () => {
     expect(currentAnswer(selectChoice(initialState(3), 4, 4))).toBeNull();
     expect(currentAnswer(selectChoice(initialState(3), -1, 4))).toBeNull();
@@ -72,6 +76,11 @@ describe("choiceFromKey", () => {
   it("1〜4 を 0〜3 に変換する", () => {
     expect(choiceFromKey("1", 4)).toBe(0);
     expect(choiceFromKey("4", 4)).toBe(3);
+  });
+
+  it("5択の問題では 5 が使える", () => {
+    expect(choiceFromKey("5", 5)).toBe(4);
+    expect(choiceFromKey("6", 5)).toBeNull();
   });
 
   it("それ以外は null", () => {

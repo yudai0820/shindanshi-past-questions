@@ -2,14 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import {
   answeredCount,
-  CHOICE_LABELS,
   choiceFromKey,
   currentAnswer,
   initialState,
@@ -19,6 +17,7 @@ import {
   selectChoice,
   summarize,
 } from "./practice";
+import { questionTitle } from "./convert";
 import type { Exam1Session } from "./types";
 
 function CheckIcon({ className }: { className?: string }) {
@@ -74,7 +73,7 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
   );
   const next = useCallback(() => setState((s) => nextQuestion(s)), []);
 
-  // PC：1〜4 で選択、Enter で次の問題へ
+  // PC：1〜4（5択の問題は 1〜5）で選択、Enter で次の問題へ
   useEffect(() => {
     if (!question) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -99,8 +98,8 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 py-2 sm:px-6 lg:max-w-5xl">
         <div className="flex items-center gap-1">
           <Link
-            href="/"
-            aria-label="トップに戻る"
+            href="/exam1"
+            aria-label="科目・年度の選択に戻る"
             className="-ml-3 flex size-11 items-center justify-center text-foreground"
           >
             <svg
@@ -120,9 +119,8 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
             <span className="text-base font-semibold">
               {session.subjectName}
             </span>
-            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {session.yearLabel}
-              <Badge variant="secondary">サンプル</Badge>
             </span>
           </div>
         </div>
@@ -156,19 +154,16 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
                   {total}問中{correct}問正解
                 </span>
               </p>
-              <p className="text-sm text-muted-foreground">
-                サンプルの問題での結果です
-              </p>
             </CardContent>
           </Card>
           <Link
-            href="/"
+            href="/exam1"
             className={cn(
               buttonVariants({ size: "lg" }),
               "min-h-12 w-full text-base",
             )}
           >
-            トップへ戻る
+            科目・年度の選択へ戻る
           </Link>
         </main>
       </>
@@ -203,7 +198,8 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
               </span>
               {!correct && (
                 <span className="text-sm text-foreground">
-                  正解は <strong>{CHOICE_LABELS[question.correctIndex]}</strong>{" "}
+                  正解は{" "}
+                  <strong>{question.choices[question.correctIndex].label}</strong>{" "}
                   です
                 </span>
               )}
@@ -214,13 +210,25 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
         <div className="order-2 flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-span-3 lg:row-start-1">
           <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
             <h1 className="text-sm font-bold text-primary">
-              第{state.index + 1}問
+              {questionTitle(question)}
             </h1>
-            <p className="text-base leading-relaxed">{question.text}</p>
+            {question.lead && (
+              <p className="text-base leading-relaxed whitespace-pre-wrap">
+                {question.lead}
+              </p>
+            )}
+            <p className="text-base leading-relaxed whitespace-pre-wrap">
+              {question.body}
+            </p>
+            {question.hasFigure && (
+              <p className="text-xs text-muted-foreground">
+                図表は準備中です
+              </p>
+            )}
           </section>
 
           <ul className="flex flex-col gap-2">
-            {question.choices.map((text, i) => {
+            {question.choices.map((choice, i) => {
               const isSelected = answer === i;
               const isAnswer = answered && i === question.correctIndex;
               const isWrongPick = answered && isSelected && !isAnswer;
@@ -252,7 +260,7 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
                         isWrongPick && "bg-incorrect text-primary-foreground",
                       )}
                     >
-                      {CHOICE_LABELS[i]}
+                      {choice.label}
                     </span>
                     <span className="flex flex-col gap-1">
                       {tag && (
@@ -270,7 +278,7 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
                           {tag}
                         </span>
                       )}
-                      <span>{text}</span>
+                      <span className="whitespace-pre-wrap">{choice.body}</span>
                     </span>
                   </button>
                 </li>
@@ -278,7 +286,7 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
             })}
           </ul>
           <p className="hidden text-sm text-muted-foreground lg:block">
-            キーボード：1〜4 で選択、Enter で次の問題へ
+            キーボード：1〜{question.choices.length} で選択、Enter で次の問題へ
           </p>
         </div>
 
@@ -287,14 +295,9 @@ export function Exam1Practice({ session }: { session: Exam1Session }) {
             <Card className="order-3 lg:col-start-2 lg:row-start-2">
               <CardContent className="flex flex-col gap-2">
                 <h2 className="text-base font-semibold">解説</h2>
-                <p className="text-base leading-relaxed">
-                  {question.explanation}
+                <p className="text-base leading-relaxed text-muted-foreground">
+                  解説は準備中です
                 </p>
-                <ul className="list-disc pl-5 text-sm leading-relaxed text-muted-foreground">
-                  {question.notes.map((n) => (
-                    <li key={n}>{n}</li>
-                  ))}
-                </ul>
               </CardContent>
             </Card>
             <div className="fixed inset-x-0 bottom-0 z-10 order-4 border-t border-border bg-card px-4 py-3 lg:static lg:col-start-2 lg:row-start-3 lg:border-0 lg:bg-transparent lg:p-0">

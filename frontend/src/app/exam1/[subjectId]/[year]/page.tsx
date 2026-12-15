@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { Exam1Practice } from "@/features/exam1/Exam1Practice";
-import { getExam1Session } from "@/features/exam1/get-session";
+import { Exam1PracticeLoader } from "@/features/exam1/Exam1PracticeLoader";
 
 async function PracticeLoader({
   params,
@@ -11,9 +10,10 @@ async function PracticeLoader({
   const { subjectId, year } = await params;
   // 数字だけの文字列のみ受け付ける
   if (!/^\d+$/.test(subjectId) || !/^\d+$/.test(year)) notFound();
-  const session = getExam1Session(Number(subjectId), Number(year));
-  if (!session) notFound();
-  return <Exam1Practice session={session} />;
+  // 問題はブラウザから API で取得する（存在しない科目・年度は 404）
+  return (
+    <Exam1PracticeLoader subjectId={Number(subjectId)} year={Number(year)} />
+  );
 }
 
 export default function Exam1PracticePage({

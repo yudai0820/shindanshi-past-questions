@@ -1,0 +1,100 @@
+package handler
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/yudai0820/shindanshi-past-questions/backend/internal/store"
+)
+
+func get(t *testing.T, s Store, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	newTestRouter(s).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	return rec
+}
+
+func TestListSubjects(t *testing.T) {
+	rec := get(t, fakeStore{subjectList: []store.Subject{{ID: 1, Name: "経済学・経済政策", SortOrder: 1}}}, "/api/subjects")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	var got struct {
+		Subjects []subjectJSON `json:"subjects"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Subjects) != 1 || got.Subjects[0].Name != "経済学・経済政策" || got.Subjects[0].SortOrder != 1 {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestListYears(t *testing.T) {
+	ok := fakeStore{yearList: []store.YearSummary{{Year: 2026, QuestionCount: 40}}}
+	rec := get(t, ok, "/api/subjects/3/years")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"question_count":40`) {
+		t.Errorf("status=%d body=%s", rec.Code, rec.Body)
+	}
+	if rec := get(t, fakeStore{err: store.ErrNotFound}, "/api/subjects/99/years"); rec.Code != http.StatusNotFound {
+		t.Errorf("not found: status = %d", rec.Code)
+	}
+	if rec := get(t, ok, "/api/subjects/abc/years"); rec.Code != http.StatusBadRequest {
+		t.Errorf("invalid: status = %d", rec.Code)
+	}
+	rec = get(t, fakeStore{err: errors.New("db down")}, "/api/subjects/3/years")
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "db down") {
+		t.Errorf("internal: status=%d body=%s", rec.Code, rec.Body)
+	}
+}
+
+func TestListQuestions(t *testing.T) {
+	sub := 2
+	s := fakeStore{questions: []store.Question{
+		{
+			ID: "q1", Number: 1, SubNumber: &sub, Lead: "リード", Body: "設問", Points: 2,
+			Choices: []store.Choice{
+				{Label: "ア", Body: "a"}, {Label: "イ", Body: "b"}, {Label: "ウ", Body: "c"},
+				{Label: "エ", Body: "d"}, {Label: "オ", Body: "e"},
+			},
+			AnswerLabel: "オ", HasFigure: true,
+		},
+		{ID: "q2", Number: 2, Body: "小問なし", Points: 3, Choices: []store.Choice{{Label: "ア", Body: "a"}}, AnswerLabel: "ア"},
+	}}
+	rec := get(t, s, "/api/subjects/3/years/2026/questions")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	var got struct {
+		Questions []questionJSON `json:"questions"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Questions) != 2 {
+		t.Fatalf("got %d questions", len(got.Questions))
+	}
+	q := got.Questions[0]
+	if q.SubNumber == nil || *q.SubNumber != 2 || len(q.Choices) != 5 || q.AnswerLabel != "オ" || !q.HasFigure {
+		t.Errorf("q1 = %+v", q)
+	}
+	if got.Questions[1].SubNumber != nil {
+		t.Errorf("q2 sub_number should be null")
+	}
+
+	for _, path := range []string{
+		"/api/subjects/3/years/0/questions",
+		"/api/subjects/x/years/2026/questions",
+	} {
+		if rec := get(t, s, path); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d", path, rec.Code)
+		}
+	}
+	if rec := get(t, fakeStore{err: store.ErrNotFound}, "/api/subjects/3/years/1999/questions"); rec.Code != http.StatusNotFound {
+		t.Errorf("not found: status = %d", rec.Code)
+	}
+}

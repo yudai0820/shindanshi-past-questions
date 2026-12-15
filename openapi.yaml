@@ -30,12 +30,113 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /subjects:
+    get:
+      operationId: listSubjects
+      summary: 科目の一覧を表示順に返す
+      tags: [exam1]
+      responses:
+        "200":
+          description: 科目の一覧
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subjects]
+                properties:
+                  subjects:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Subject"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /subjects/{subjectId}/years:
+    get:
+      operationId: listSubjectYears
+      summary: その科目で問題がある年度と問題数を、新しい年度から返す
+      tags: [exam1]
+      parameters:
+        - $ref: "#/components/parameters/SubjectId"
+      responses:
+        "200":
+          description: 年度の一覧
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [years]
+                properties:
+                  years:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/YearSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /subjects/{subjectId}/years/{year}/questions:
+    get:
+      operationId: listQuestions
+      summary: 科目・年度の問題を、番号・小問の順に返す
+      tags: [exam1]
+      parameters:
+        - $ref: "#/components/parameters/SubjectId"
+        - $ref: "#/components/parameters/Year"
+      responses:
+        "200":
+          description: 問題の一覧
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questions]
+                properties:
+                  questions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Question"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   securitySchemes:
     basicAuth:
       type: http
       scheme: basic
+  parameters:
+    SubjectId:
+      name: subjectId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    Year:
+      name: year
+      in: path
+      required: true
+      description: 西暦
+      schema:
+        type: integer
+        minimum: 1
   responses:
+    BadRequest:
+      description: パスの値が不正
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: 科目・年度が存在しない（問題がない年度も含む）
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     Unauthorized:
       description: "認証が必要（WWW-Authenticate ヘッダー付き）"
       headers:
@@ -47,6 +148,65 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    Subject:
+      type: object
+      required: [id, name, sort_order]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        sort_order:
+          type: integer
+    YearSummary:
+      type: object
+      required: [year, question_count]
+      properties:
+        year:
+          type: integer
+          description: 西暦
+        question_count:
+          type: integer
+    Choice:
+      type: object
+      required: [label, body]
+      properties:
+        label:
+          type: string
+          description: 記号（ア〜オ）
+        body:
+          type: string
+    Question:
+      type: object
+      required: [id, number, sub_number, lead, body, points, choices, answer_label, has_figure]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          description: 第N問
+        sub_number:
+          type: [integer, "null"]
+          description: 設問N（小問なしは null）
+        lead:
+          type: string
+          description: 小問に共通のリード文（なければ空文字）
+        body:
+          type: string
+        points:
+          type: integer
+        choices:
+          type: array
+          description: 記号（ア〜オ）の順
+          items:
+            $ref: "#/components/schemas/Choice"
+        answer_label:
+          type: string
+          description: 正解の記号。演習画面で解答直後に表示するため問題と一緒に返す
+        has_figure:
+          type: boolean
+          description: 図表を含む可能性
     Health:
       type: object
       required: [status, database, subjects]
