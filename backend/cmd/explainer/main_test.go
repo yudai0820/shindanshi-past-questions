@@ -42,10 +42,15 @@ func (f *fakeStore) SaveExplanation(_ context.Context, id, text, _ string) (bool
 type fakeExplainer struct {
 	calls int
 	fail  map[string]bool // Body が一致したら失敗
+	// upstream が true なら、すべての呼び出しを API の呼び出し失敗にする
+	upstream bool
 }
 
 func (f *fakeExplainer) Explain(_ context.Context, in explain.Input) (explain.Output, error) {
 	f.calls++
+	if f.upstream {
+		return explain.Output{}, explain.ErrUpstream
+	}
 	if f.fail[in.Body] {
 		return explain.Output{}, errors.New("boom")
 	}
@@ -161,5 +166,21 @@ func TestRunRejectsBadFlags(t *testing.T) {
 		if err := run(context.Background(), args, newDeps(&fakeStore{}, &fakeExplainer{}, &out)); err == nil {
 			t.Errorf("%v がエラーにならない", args)
 		}
+	}
+}
+
+func TestRunStopsAfterConsecutiveUpstreamErrors(t *testing.T) {
+	var todo []store.UnexplainedQuestion
+	for _, id := range []string{"q1", "q2", "q3", "q4", "q5"} {
+		todo = append(todo, question(id, id))
+	}
+	st := &fakeStore{todo: todo}
+	ex := &fakeExplainer{upstream: true}
+	err := run(context.Background(), nil, newDeps(st, ex, &bytes.Buffer{}))
+	if !errors.Is(err, explain.ErrUpstream) {
+		t.Fatalf("err = %v", err)
+	}
+	if ex.calls != maxUpstreamStreak {
+		t.Errorf("calls = %d, want %d", ex.calls, maxUpstreamStreak)
 	}
 }

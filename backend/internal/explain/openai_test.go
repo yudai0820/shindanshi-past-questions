@@ -2,6 +2,7 @@ package explain
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -15,17 +16,19 @@ var testInput = Input{
 	Choices:     []Choice{{Label: "ア", Body: "a"}, {Label: "イ", Body: "b"}, {Label: "ウ", Body: "c"}},
 }
 
+// toolResponse は Chat Completions の応答を作る（content は JSON 文字列）。
 func toolResponse(input string) string {
-	return `{"content":[{"type":"tool_use","name":"submit_explanation","input":` + input + `}],"usage":{"input_tokens":100,"output_tokens":50}}`
+	b, _ := json.Marshal(input)
+	return `{"choices":[{"finish_reason":"stop","message":{"content":` + string(b) + `}}],"usage":{"prompt_tokens":100,"completion_tokens":50}}`
 }
 
 const goodInput = `{"reason":"Bが正しい","wrong":[{"label":"ア","reason":"Aは誤り"},{"label":"ウ","reason":"Cは誤り"}]}`
 
-func newServer(t *testing.T, bodies ...string) (*Anthropic, *int) {
+func newServer(t *testing.T, bodies ...string) (*OpenAI, *int) {
 	t.Helper()
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("x-api-key") != "key" || r.Header.Get("anthropic-version") == "" {
+		if r.Header.Get("Authorization") != "Bearer key" || r.URL.Path != "/chat/completions" {
 			t.Errorf("ヘッダーが不正")
 		}
 		i := min(calls, len(bodies)-1)
@@ -37,7 +40,7 @@ func newServer(t *testing.T, bodies ...string) (*Anthropic, *int) {
 		_, _ = w.Write([]byte(bodies[i]))
 	}))
 	t.Cleanup(srv.Close)
-	a := NewAnthropic("key", "")
+	a := NewOpenAI("key", "")
 	a.BaseURL = srv.URL
 	return a, &calls
 }
@@ -69,7 +72,7 @@ func TestExplainRetriesOnInvalid(t *testing.T) {
 }
 
 func TestExplainInvalidTwice(t *testing.T) {
-	a, calls := newServer(t, `{"content":[{"type":"text"}]}`)
+	a, calls := newServer(t, `{"choices":[{"finish_reason":"length","message":{"content":""}}]}`)
 	_, err := a.Explain(context.Background(), testInput)
 	if !errors.Is(err, ErrInvalidOutput) || *calls != 2 {
 		t.Errorf("err=%v calls=%d", err, *calls)

@@ -92,19 +92,20 @@ go -C backend run ./cmd/importer --subject C --year 2026 \
 
 ### 解説の作成
 
-1次の解説は、解説が未作成の問題について Claude（Anthropic API）で作り、`questions.explanation` に保存します。解説がある問題はスキップするので、再実行できます。
+1次の解説は、解説が未作成の問題について AI（OpenAI API。2次の採点と同じ）で作り、`questions.explanation` に保存します。解説がある問題はスキップするので、再実行できます。
 
 ```bash
 # DATABASE_URL の DB を対象にする。まず --dry-run で件数と費用の見積もりだけを見る
 go -C backend run ./cmd/explainer --subject C --year 2026 --dry-run
-# 見積もりを確認してから、--dry-run を外して実行する（ANTHROPIC_API_KEY が必要）
+# 見積もりを確認してから、--dry-run を外して実行する（OPENAI_API_KEY が必要）
 go -C backend run ./cmd/explainer --subject C --year 2026 --limit 10
 ```
 
-- 実行前に、対象件数とトークン数・費用の見積もりを表示します（単価は `--price-in` / `--price-out` で変えられます）
+- 実行前に、対象件数とトークン数・費用の見積もりを表示します（単価は既定で `gpt-5.4-mini` の値。`--price-in` / `--price-out` で変えられます）
+- API の呼び出しが3回続けて失敗したら（キーの誤り・残高不足など）打ち切ります
 - 出力は件数・失敗した問題の番号と理由だけです（問題文・解説は出しません）
 - 作成後は、人が抜き取りで内容を確認します（`explanation_reviewed` は確認済みの印）
-- 本番への実行は GitHub Actions で行います
+- 本番への実行は GitHub Actions の `Explain questions`（手動実行、既定は dry-run）で行います
 
 ## 環境変数・Secret
 
@@ -115,10 +116,8 @@ go -C backend run ./cmd/explainer --subject C --year 2026 --limit 10
 | `DATABASE_URL` | Vercel の環境変数（Production） | backend から Supabase への接続（Transaction pooler、ポート 6543） |
 | `BASIC_AUTH_USER` | Vercel の環境変数（Production） | アプリ全体の Basic 認証の ID。`BASIC_AUTH_PASSWORD` と両方が設定されているときだけ認証を有効にする（未設定のローカル開発では認証なし） |
 | `BASIC_AUTH_PASSWORD` | Vercel の環境変数（Production） | アプリ全体の Basic 認証のパスワード（frontend の `src/proxy.ts` と backend の両方で使う） |
-| `OPENAI_API_KEY` | Vercel の環境変数（Production） | 2次の AI 採点で使う OpenAI の API キー。backend だけが読む。未設定なら `POST /api/essay-answers` は 503 を返す |
-| `OPENAI_MODEL` | Vercel の環境変数（任意） | 採点に使うモデル。未設定なら `gpt-5.4-mini` |
-| `ANTHROPIC_API_KEY` | GitHub の Secret | 1次の解説の作成コマンド（`cmd/explainer`）が使う Claude の API キー。アプリ本体（Vercel）では使わない |
-| `ANTHROPIC_MODEL` | GitHub のワークフロー入力（任意） | 解説の作成に使うモデル。未設定なら `claude-haiku-5-5` |
+| `OPENAI_API_KEY` | Vercel の環境変数（Production）・GitHub の Secret | OpenAI の API キー。Vercel では2次の AI 採点で backend だけが読む（未設定なら `POST /api/essay-answers` は 503）。GitHub では1次の解説の作成（`cmd/explainer`、ワークフロー `Explain questions`）で使う |
+| `OPENAI_MODEL` | Vercel の環境変数・ワークフロー入力（任意） | 採点・解説の作成に使うモデル。未設定なら `gpt-5.4-mini` |
 | `SCORING_DAILY_LIMIT_PER_GUEST` | Vercel の環境変数（任意） | ゲストIDごとの1日（日本時間）の採点回数の上限。未設定なら 5 |
 | `SCORING_DAILY_LIMIT_GLOBAL` | Vercel の環境変数（任意） | アプリ全体の1日（日本時間）の採点回数の上限。未設定なら 100 |
 | `MIGRATION_DATABASE_URL` | GitHub の Secret | マイグレーション用の接続（Session pooler、ポート 5432） |

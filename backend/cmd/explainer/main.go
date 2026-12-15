@@ -1,4 +1,4 @@
-// Command explainer は解説が未作成の1次の問題について、Claude で解説を作って DB に保存する。
+// Command explainer は解説が未作成の1次の問題について、AI（OpenAI API）で解説を作って DB に保存する。
 //
 // 使い方:
 //
@@ -6,7 +6,7 @@
 //
 // 解説がある問題はスキップするので、途中で止まっても再実行できる。
 // 実行前に件数と費用の見積もりを表示する。--dry-run は見積もりだけ出して API を呼ばない。
-// 環境変数：DATABASE_URL（必須）、ANTHROPIC_API_KEY（--dry-run 以外で必須）、ANTHROPIC_MODEL（任意）。
+// 環境変数：DATABASE_URL（必須）、OPENAI_API_KEY（--dry-run 以外で必須）、OPENAI_MODEL（任意）。
 // 標準出力には件数・問題番号・エラーの理由だけを出し、問題文・解説の本文は出さない。
 package main
 
@@ -31,7 +31,7 @@ type questionStore interface {
 type deps struct {
 	// openStore は DB に接続する。
 	openStore func() (questionStore, func(), error)
-	// newExplainer は Claude の Explainer を作る。--dry-run のときは呼ばれない。
+	// newExplainer は AI の Explainer を作る。--dry-run のときは呼ばれない。
 	newExplainer func() (explain.Explainer, error)
 	out          io.Writer
 }
@@ -50,11 +50,11 @@ func main() {
 			return store.New(db), func() { _ = db.Close() }, nil
 		},
 		newExplainer: func() (explain.Explainer, error) {
-			key := os.Getenv("ANTHROPIC_API_KEY")
+			key := os.Getenv("OPENAI_API_KEY")
 			if key == "" {
-				return nil, errors.New("ANTHROPIC_API_KEY is not set")
+				return nil, errors.New("OPENAI_API_KEY is not set")
 			}
-			return explain.NewAnthropic(key, os.Getenv("ANTHROPIC_MODEL")), nil
+			return explain.NewOpenAI(key, os.Getenv("OPENAI_MODEL")), nil
 		},
 		out: os.Stdout,
 	}
@@ -73,6 +73,8 @@ const (
 	promptOverheadTokens = 900
 	// outputTokensPerQuestion は1問あたりの出力トークンの見込み。
 	outputTokensPerQuestion = 700
+	// maxUpstreamStreak は API の呼び出し失敗が何回続いたら打ち切るか。
+	maxUpstreamStreak = 3
 )
 
 func run(ctx context.Context, args []string, d deps) error {
@@ -81,8 +83,8 @@ func run(ctx context.Context, args []string, d deps) error {
 	year := fs.Int("year", 0, "年度（西暦）。省略するとすべて")
 	limit := fs.Int("limit", 0, "作成する最大件数。省略するとすべて")
 	dryRun := fs.Bool("dry-run", false, "費用の見積もりだけ出し、API を呼ばない")
-	priceIn := fs.Float64("price-in", 1.0, "入力 100 万トークンあたりの単価（USD、見積もり用）")
-	priceOut := fs.Float64("price-out", 5.0, "出力 100 万トークンあたりの単価（USD、見積もり用）")
+	priceIn := fs.Float64("price-in", 0.75, "入力 100 万トークンあたりの単価（USD、見積もり用）")
+	priceOut := fs.Float64("price-out", 4.5, "出力 100 万トークンあたりの単価（USD、見積もり用）")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -128,7 +130,7 @@ func run(ctx context.Context, args []string, d deps) error {
 	if err != nil {
 		return err
 	}
-	var saved, skipped, failed int
+	var saved, skipped, failed, upstreamStreak int
 	var inTok, outTok int
 	for _, q := range todo {
 		in := explain.Input{Lead: q.Lead, Body: q.Body, AnswerLabel: q.AnswerLabel}
@@ -142,8 +144,16 @@ func run(ctx context.Context, args []string, d deps) error {
 			}
 			failed++
 			fmt.Fprintf(d.out, "NG %d年 第%d問%s：%v\n", q.Year, q.Number, subLabel(q.SubNumber), err)
+			// API キーの誤り・残高不足などで呼び出し自体が続けて失敗するときは、無駄に呼ばずに打ち切る
+			if errors.Is(err, explain.ErrUpstream) {
+				upstreamStreak++
+				if upstreamStreak >= maxUpstreamStreak {
+					return fmt.Errorf("API の呼び出しが %d 回続けて失敗したため打ち切った（保存 %d 件）: %w", upstreamStreak, saved, err)
+				}
+			}
 			continue
 		}
+		upstreamStreak = 0
 		inTok += out.InputTokens
 		outTok += out.OutputTokens
 		ok, err := st.SaveExplanation(ctx, q.ID, explain.Format(out.Explanation), out.Model)

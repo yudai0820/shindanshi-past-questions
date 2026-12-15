@@ -276,10 +276,10 @@ flowchart LR
 - ツール：`backend/cmd/importer`（読み取りと検証は `backend/internal/importer`、投入は `internal/store`）
 - **問題データはリポジトリに置かない**（公式サイトの利用条件を確認中のため）。ログ・Issue・PR にも問題文を出さず、件数と照合結果だけを出す
 - 図・グラフは PDF 内で線で描かれていてテキストにならないため、別途画像として取り込む（#29）。選択肢がグラフの問題は現状取り込めない
-- 解説は公式にないため、AI（Claude）で作成する（#45）。ツール：`backend/cmd/explainer`（Claude の呼び出しは `internal/explain` の `Explainer` インターフェース、保存は `internal/store`）
-  - 解説が未作成（`explanation IS NULL`）の問題だけを対象にするため再実行できる。実行前に件数とトークン・費用の見積もりを表示し、`--dry-run` で見積もりだけ出せる
+- 解説は公式にないため、AI（OpenAI API、既定 `gpt-5.4-mini`。2次の採点と同じ提供元）で作成する（#45）。ツール：`backend/cmd/explainer`（AI の呼び出しは `internal/explain` の `Explainer` インターフェース、保存は `internal/store`）
+  - 解説が未作成（`explanation IS NULL`）の問題だけを対象にするため再実行できる。実行前に件数とトークン・費用の見積もりを表示し、`--dry-run` で見積もりだけ出せる。API の呼び出しが3回続けて失敗したら打ち切る
   - 「正解の理由」と「正解以外の各選択肢がなぜ誤りか」を作らせ、全選択肢に理由があるか検証してから `【正解の理由】`・`【誤りの選択肢】` の形の文字列で保存する。モデルは `explanation_model`、人の確認済みかは `explanation_reviewed` に持つ
-  - 画面には「AI が作成した解説です」と表示する。本番の実行は GitHub Actions（手動実行）で行い、`ANTHROPIC_API_KEY` は GitHub の Secret に置く
+  - 画面には「AI が作成した解説です」と表示する。本番の実行は GitHub Actions（`explain-questions.yml`、手動実行）で行い、`OPENAI_API_KEY` は GitHub の Secret に置く。図表がある問題（`has_figure`）は図表なしで作るため、抜き取り確認の対象に必ず含める
 
 ---
 
