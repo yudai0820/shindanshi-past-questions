@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/yudai0820/shindanshi-past-questions/backend/internal/explain"
 	"github.com/yudai0820/shindanshi-past-questions/backend/internal/store"
@@ -50,11 +51,11 @@ func main() {
 			return store.New(db), func() { _ = db.Close() }, nil
 		},
 		newExplainer: func() (explain.Explainer, error) {
-			key := os.Getenv("OPENAI_API_KEY")
+			key := strings.TrimSpace(os.Getenv("OPENAI_API_KEY"))
 			if key == "" {
 				return nil, errors.New("OPENAI_API_KEY is not set")
 			}
-			return explain.NewOpenAI(key, os.Getenv("OPENAI_MODEL")), nil
+			return explain.NewOpenAI(key, strings.TrimSpace(os.Getenv("OPENAI_MODEL"))), nil
 		},
 		out: os.Stdout,
 	}

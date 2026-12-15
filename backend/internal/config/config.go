@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Config はアプリケーションの設定。
@@ -37,8 +38,9 @@ func Load() (Config, error) {
 		BasicAuthUser:     os.Getenv("BASIC_AUTH_USER"),
 		BasicAuthPassword: os.Getenv("BASIC_AUTH_PASSWORD"),
 
-		OpenAIAPIKey: os.Getenv("OPENAI_API_KEY"),
-		OpenAIModel:  os.Getenv("OPENAI_MODEL"),
+		// 環境変数の設定時に紛れ込んだ前後の空白・改行を除く（改行が残ると Authorization ヘッダーが不正になる）
+		OpenAIAPIKey: strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
+		OpenAIModel:  strings.TrimSpace(os.Getenv("OPENAI_MODEL")),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("config: DATABASE_URL is not set")

@@ -64,4 +64,17 @@ func TestLoad(t *testing.T) {
 			t.Errorf("Port = %q, want %q", cfg.Port, "8080")
 		}
 	})
+
+	t.Run("OpenAI の API キーとモデルの前後の空白・改行を除く", func(t *testing.T) {
+		t.Setenv("DATABASE_URL", "postgres://example")
+		t.Setenv("OPENAI_API_KEY", " sk-test\n")
+		t.Setenv("OPENAI_MODEL", "gpt-5.4-mini\r\n")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.OpenAIAPIKey != "sk-test" || cfg.OpenAIModel != "gpt-5.4-mini" {
+			t.Errorf("key=%q model=%q", cfg.OpenAIAPIKey, cfg.OpenAIModel)
+		}
+	})
 }
