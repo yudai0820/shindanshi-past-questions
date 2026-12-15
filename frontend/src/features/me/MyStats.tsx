@@ -14,7 +14,7 @@ export function MyStats() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
       <header className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">中小企業診断士 第1次試験</p>
+        <p className="text-sm text-muted-foreground">中小企業診断士試験対策</p>
         <h1 className="text-2xl font-bold">学習履歴</h1>
         <p className="text-muted-foreground">
           科目ごとの正答率です。同じ問題は直近の解答で数えます。
