@@ -2,8 +2,9 @@ import { canScore } from "./answer";
 import type { ScoringResult } from "./types";
 
 // 設問ごとの状態。採点前→採点中→結果→（書き直し）採点前
+// error は直前の採点が失敗したときのメッセージ（解答は残る）
 export type QuestionState =
-  | { phase: "before"; text: string }
+  | { phase: "before"; text: string; error?: string }
   | { phase: "scoring"; text: string }
   | { phase: "result"; text: string; result: ScoringResult };
 
@@ -27,6 +28,12 @@ export function finishScoring(
 ): QuestionState {
   if (state.phase !== "scoring") return state;
   return { phase: "result", text: state.text, result };
+}
+
+// 採点の失敗：解答を残したまま採点前に戻り、メッセージを出す
+export function failScoring(state: QuestionState, message: string): QuestionState {
+  if (state.phase !== "scoring") return state;
+  return { phase: "before", text: state.text, error: message };
 }
 
 // 書き直し：解答を残したまま採点前に戻る

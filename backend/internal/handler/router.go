@@ -20,6 +20,8 @@ type Store interface {
 	SaveAnswer(ctx context.Context, ownerID, questionID, choiceLabel string, isCorrect bool) error
 	GetSubjectStats(ctx context.Context, ownerID string) ([]store.SubjectStats, error)
 	ListReviewQuestions(ctx context.Context, ownerID string, subjectID int) ([]store.Question, error)
+	ListCases(ctx context.Context) ([]store.CaseSummary, error)
+	GetCase(ctx context.Context, id string) (store.CaseDetail, error)
 }
 
 // NewRouter は API のルーティングを組み立てる。
@@ -36,6 +38,8 @@ func NewRouter(logger *slog.Logger, store Store, auth BasicAuth, essay Essay) ht
 	mux.HandleFunc("POST /api/answers", h.postAnswer)
 	mux.HandleFunc("GET /api/me/stats", h.getStats)
 	mux.HandleFunc("GET /api/me/review", h.listReview)
+	mux.HandleFunc("GET /api/cases", h.listCases)
+	mux.HandleFunc("GET /api/cases/{caseId}", h.getCase)
 	mux.HandleFunc("POST /api/essay-answers", h.createEssayAnswer)
 	mux.HandleFunc("GET /api/me/usage", h.getMyUsage)
 	mux.HandleFunc("/", h.notFound)
