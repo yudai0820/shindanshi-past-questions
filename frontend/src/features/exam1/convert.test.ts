@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { questionTitle, toQuestion, yearLabel } from "./convert";
+
+const base = {
+  id: "q1",
+  number: 1,
+  sub_number: null,
+  lead: "",
+  body: "本文",
+  points: 2,
+  has_figure: false,
+};
+
+describe("yearLabel", () => {
+  it("西暦を和暦の年度にする", () => {
+    expect(yearLabel(2026)).toBe("令和8年度");
+    expect(yearLabel(2019)).toBe("令和元年度");
+    expect(yearLabel(2018)).toBe("平成30年度");
+  });
+});
+
+describe("toQuestion", () => {
+  it("正解の記号から正解の番号を求める（5択）", () => {
+    const q = toQuestion({
+      ...base,
+      choices: ["ア", "イ", "ウ", "エ", "オ"].map((label) => ({
+        label,
+        body: label,
+      })),
+      answer_label: "オ",
+    });
+    expect(q.correctIndex).toBe(4);
+    expect(q.choices).toHaveLength(5);
+  });
+
+  it("正解の記号が選択肢に無ければエラー", () => {
+    expect(() =>
+      toQuestion({
+        ...base,
+        choices: [{ label: "ア", body: "a" }],
+        answer_label: "エ",
+      }),
+    ).toThrow();
+  });
+});
+
+describe("questionTitle", () => {
+  it("小問があれば設問の番号を付ける", () => {
+    expect(questionTitle({ number: 3, subNumber: 2 })).toBe("第3問 設問2");
+    expect(questionTitle({ number: 3, subNumber: null })).toBe("第3問");
+  });
+});

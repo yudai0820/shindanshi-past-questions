@@ -216,7 +216,7 @@ flowchart LR
 | 巨大なリクエストでの負荷 | `http.MaxBytesReader` でボディサイズを制限、DB 問い合わせにタイムアウト |
 | Supabase の Data API からテーブルを直接読まれる | 全テーブルで RLS を有効化（ポリシーなし＝anon キーでは何も読めない）。アプリはテーブル所有者のロールで接続するので影響しない |
 | 秘密情報の漏えい | DB の接続文字列・Claude API キーは Vercel の環境変数だけに置く。フロントのコード・ログ・エラーレスポンスに出さない |
-| 2次の正解に相当する情報の流出 | 1次の正解は解答送信後にだけ返す。採点観点（ルーブリック）は API で返さない |
+| 2次の正解に相当する情報の流出 | 1次の正解は当面、問題一覧と一緒に返す（演習画面の都合。履歴保存の実装時に見直す）。採点観点（ルーブリック）は API で返さない |
 | 過去問データの利用条件の確認が済むまで、関係者以外に使われる | アプリ全体に Basic 認証をかける（一時的な公開制限）。環境変数 `BASIC_AUTH_USER`・`BASIC_AUTH_PASSWORD` の両方が設定されているときだけ有効。画面は frontend の `src/proxy.ts`、`/api/*` は backend の `internal/handler` のミドルウェアでチェックする（Vercel Services では `/api/*` が Next.js を通らないため両方必要）。`/api/health` は死活監視のため除外。比較は定数時間で行い、パスワードをログに出さない。ユーザーの区別には使わない |
 | 大量アクセス・ボット | 必要になったら Vercel Firewall のレート制限・Bot 対策を検討（使えるルールはプランで要確認） |
 
@@ -440,9 +440,9 @@ erDiagram
 | メソッド | パス | 内容 | 週 |
 |---|---|---|---|
 | GET | `/api/health` | API と DB の状態（実装済み） | W1 |
-| GET | `/api/subjects` | 科目一覧（年度ごとの問題数つき） | W2 |
-| GET | `/api/questions?subjectId=&year=` | 問題一覧（正解は含めない） | W2 |
-| GET | `/api/questions/{id}` | 問題詳細（正解は含めない） | W2 |
+| GET | `/api/subjects` | 科目一覧（実装済み） | W2 |
+| GET | `/api/subjects/{subjectId}/years` | その科目で問題がある年度と問題数（実装済み） | W2 |
+| GET | `/api/subjects/{subjectId}/years/{year}/questions` | 問題一覧。演習画面で解答直後に正誤を出すため、正解の記号も含める（実装済み） | W2 |
 | POST | `/api/answers` | 解答を記録し、正誤・正解・解説を返す | W3 |
 | GET | `/api/me/stats` | 科目別の解答数・正答率 | W4 |
 | GET | `/api/me/review` | 直近で不正解だった問題 | W4 |
@@ -452,7 +452,7 @@ erDiagram
 | GET | `/api/me/essay-answers` | 2次の解答・採点履歴 | W4 |
 
 - エラーは `{"error": {"code": "...", "message": "..."}}` で統一
-- 正解は解答送信後にだけ返す（問題取得時には返さない）
+- 1次の問題一覧は正解の記号を含めて返す（解答履歴の保存を作るまでの暫定。履歴保存の Issue で見直す）
 
 ---
 

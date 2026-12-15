@@ -15,7 +15,7 @@ const SUBJECTS = [
 ];
 
 const SAMPLES = [
-  { href: "/exam1/3/2025", label: "1次：問題演習のサンプル" },
+  { href: "/exam1", label: "1次：過去問を解く" },
   { href: "/exam2/cases/sample", label: "2次：解答画面のサンプル" },
 ];
 

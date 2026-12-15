@@ -1,7 +1,5 @@
 // 問題演習の進行ロジック（UI から独立した純粋関数）。
 
-export const CHOICE_LABELS = ["ア", "イ", "ウ", "エ"] as const;
-
 export type PracticeState = {
   /** 現在の問題の番号（0 始まり）。問題数と等しければ終了 */
   index: number;
@@ -64,7 +62,7 @@ export function answeredCount(state: PracticeState): number {
   return state.answers.filter((a) => a !== null).length;
 }
 
-/** キーボード入力を選択肢の番号に変換する。1〜4 以外は null。 */
+/** キーボード入力を選択肢の番号に変換する。選択肢の数（4 または 5）を超える数字・数字以外は null。 */
 export function choiceFromKey(key: string, choiceCount: number): number | null {
   if (!/^[1-9]$/.test(key)) return null;
   const n = Number(key) - 1;
