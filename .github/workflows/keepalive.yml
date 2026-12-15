@@ -1,4 +1,5 @@
 # 本番の /api/health を定期的に呼び、Supabase 無料プランの自動停止（1週間の低アクティビティ）を防ぐ
+# /api/health は DB に問い合わせるため、DB のアクティビティになる。Basic 認証の対象外
 name: Keep alive
 
 on:
@@ -9,7 +10,10 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    if: ${{ vars.PRODUCTION_URL != '' }}
+    env:
+      # Variable が未設定でも動くよう、本番 URL を既定値にする
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://shindanshi-past-questions.vercel.app' }}
     steps:
       - name: Ping production health check
-        run: curl -fsS --retry 3 --retry-delay 10 "${{ vars.PRODUCTION_URL }}/api/health"
+        # 200 以外（DB に接続できない 503 など）は失敗にして、GitHub の通知で気づけるようにする
+        run: curl -fsS --retry 3 --retry-delay 10 "$PRODUCTION_URL/api/health"
