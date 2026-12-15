@@ -16,6 +16,8 @@ type Store interface {
 	ListSubjects(ctx context.Context) ([]store.Subject, error)
 	ListYears(ctx context.Context, subjectID int) ([]store.YearSummary, error)
 	ListQuestions(ctx context.Context, subjectID, year int) ([]store.Question, error)
+	GetQuestionKey(ctx context.Context, questionID string) (store.QuestionKey, error)
+	SaveAnswer(ctx context.Context, ownerID, questionID, choiceLabel string, isCorrect bool) error
 }
 
 // NewRouter は API のルーティングを組み立てる。
@@ -29,6 +31,7 @@ func NewRouter(logger *slog.Logger, store Store, auth BasicAuth) http.Handler {
 	mux.HandleFunc("GET /api/subjects", h.listSubjects)
 	mux.HandleFunc("GET /api/subjects/{subjectId}/years", h.listYears)
 	mux.HandleFunc("GET /api/subjects/{subjectId}/years/{year}/questions", h.listQuestions)
+	mux.HandleFunc("POST /api/answers", h.postAnswer)
 	mux.HandleFunc("/", h.notFound)
 
 	return logRequests(logger, requireBasicAuth(auth, mux))

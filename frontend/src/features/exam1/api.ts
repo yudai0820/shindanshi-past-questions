@@ -11,6 +11,29 @@ import {
 } from "./convert";
 import type { Exam1Session, Subject, YearSummary } from "./types";
 
+/**
+ * 解答を履歴として保存する。保存に失敗しても正誤表示は止めないため、例外は投げず、
+ * 成功したかどうかだけを返す。ゲストID は Cookie（HttpOnly）でサーバーが扱う。
+ */
+export async function saveAnswer(
+  questionId: string,
+  choiceLabel: string,
+): Promise<boolean> {
+  try {
+    const res = await fetch("/api/answers", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ questionId, choiceLabel }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** 取得に失敗した（通信エラー・サーバーエラー） */
 export class ApiError extends Error {}
 

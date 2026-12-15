@@ -20,6 +20,15 @@ type fakeStore struct {
 	subjectList []store.Subject
 	yearList    []store.YearSummary
 	questions   []store.Question
+
+	key     store.QuestionKey
+	saved   *[]savedAnswer
+	saveErr error
+}
+
+type savedAnswer struct {
+	owner, question, label string
+	correct                bool
 }
 
 func (f fakeStore) ListSubjects(context.Context) ([]store.Subject, error) {
@@ -32,6 +41,17 @@ func (f fakeStore) ListYears(context.Context, int) ([]store.YearSummary, error) 
 
 func (f fakeStore) ListQuestions(context.Context, int, int) ([]store.Question, error) {
 	return f.questions, f.err
+}
+
+func (f fakeStore) GetQuestionKey(context.Context, string) (store.QuestionKey, error) {
+	return f.key, f.err
+}
+
+func (f fakeStore) SaveAnswer(ctx context.Context, ownerID, questionID, label string, ok bool) error {
+	if f.saved != nil {
+		*f.saved = append(*f.saved, savedAnswer{ownerID, questionID, label, ok})
+	}
+	return f.saveErr
 }
 
 func (f fakeStore) CountSubjects(context.Context) (int, error) {

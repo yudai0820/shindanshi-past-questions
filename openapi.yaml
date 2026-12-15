@@ -103,6 +103,47 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /answers:
+    post:
+      operationId: postAnswer
+      summary: 1次の解答を履歴に保存し、正誤と正解の記号を返す
+      description: |
+        ゲストID は Cookie（guest_id）からサーバー側で取り出す。Cookie がなければ UUID を発行して
+        Set-Cookie する（HttpOnly・Secure・SameSite=Lax、有効期限1年）。ボディやクエリの ID は使わない。
+        正誤はクライアントの申告ではなく DB の正解で判定する。
+      tags: [exam1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerRequest"
+      responses:
+        "200":
+          description: 保存した解答の正誤
+          headers:
+            Set-Cookie:
+              description: ゲストID の Cookie（未発行のときだけ）
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnswerResult"
+        "400":
+          description: ボディの形式が不正、または choiceLabel がその問題の選択肢にない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: questionId の問題が存在しない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     basicAuth:
@@ -207,6 +248,26 @@ components:
         has_figure:
           type: boolean
           description: 図表を含む可能性
+    AnswerRequest:
+      type: object
+      required: [questionId, choiceLabel]
+      additionalProperties: false
+      properties:
+        questionId:
+          type: string
+          format: uuid
+        choiceLabel:
+          type: string
+          description: 選んだ選択肢の記号（ア〜オ）
+    AnswerResult:
+      type: object
+      required: [isCorrect, answerLabel]
+      properties:
+        isCorrect:
+          type: boolean
+        answerLabel:
+          type: string
+          description: 正解の記号
     Health:
       type: object
       required: [status, database, subjects]
