@@ -242,7 +242,8 @@ func TestParseQuestionsDropsRubyLines(t *testing.T) {
 
 func TestDropRubyLinesKeepsBodyAndChoices(t *testing.T) {
 	// 本文と同じ字下げのひらがなだけの行と、選択肢の行は残す
-	lines := []string{"本文の一行目で", "していきたい", "ア  いち", "イ  に"}
+	// 選択肢の折り返しで、記号の分だけ深く字下げされたひらがなだけの行も残す
+	lines := []string{"本文の一行目で", "していきたい", "ア  いち", "    ことができる", "イ  に"}
 	got := dropRubyLines(lines)
 	if len(got) != len(lines) {
 		t.Errorf("行が消えた: %q", got)
