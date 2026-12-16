@@ -177,3 +177,38 @@ func TestValidateReportsUnmatchedAnswers(t *testing.T) {
 		t.Errorf("UnmatchedAnswers = %+v", res.UnmatchedAnswers)
 	}
 }
+
+func TestParseQuestionsKeepsItemLineBreaks(t *testing.T) {
+	// 架空の問題。本文中の a〜d の項目と、選択肢の中で折り返された組み合わせ
+	text := `
+第１問
+架空の用語と説明の組み合わせとして、最も適切なものを選べ。
+ａ　甲を表す数値
+ｂ　乙を表す数値
+ｃ　丙を表す数値。ａ社の例は含まない
+ア  ａ：用語一  ｂ：用語二
+    ｃ：用語三
+イ  ａ：用語四  ｂ：用語五
+    ｃ：用語六
+`
+	qs := ParseQuestions(text)
+	if len(qs) != 1 {
+		t.Fatalf("問題数 = %d", len(qs))
+	}
+	wantBody := "架空の用語と説明の組み合わせとして、最も適切なものを選べ。\nａ　甲を表す数値\nｂ　乙を表す数値\nｃ　丙を表す数値。ａ社の例は含まない"
+	if qs[0].Body != wantBody {
+		t.Errorf("本文\n got %q\nwant %q", qs[0].Body, wantBody)
+	}
+	if got := qs[0].Choices[0].Body; got != "ａ：用語一  ｂ：用語二　ｃ：用語三" {
+		t.Errorf("選択肢ア = %q", got)
+	}
+}
+
+func TestJoinWith(t *testing.T) {
+	// 文の途中の折り返しはそのままつなぐ。「ａ社」は項目とみなさない
+	got := joinWith([]string{"  前文の途中で", "折り返した文。", "ａ社は架空の会社", "① 項目その一", "（２）項目その二"}, "\n")
+	want := "前文の途中で折り返した文。ａ社は架空の会社\n① 項目その一\n（２）項目その二"
+	if got != want {
+		t.Errorf("\n got %q\nwant %q", got, want)
+	}
+}

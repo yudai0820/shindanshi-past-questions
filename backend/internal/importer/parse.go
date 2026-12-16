@@ -76,9 +76,26 @@ func cleanLines(text string) []string {
 }
 
 func join(lines []string) string {
+	return joinWith(lines, "")
+}
+
+// reItem は、行頭の項目の記号（a〜e・ａ〜ｅ、①〜⑩、（１）〜（９）・(1)〜(9)）。
+// 「ａ社」のような語と区別するため、記号の後に空白か「：」「:」が続くものだけを項目とみなす。
+var reItem = regexp.MustCompile(`^(?:[a-eａ-ｅ][\s　：:]|[①-⑩]|[（(][1-9１-９][）)])`)
+
+// joinWith は行をつなぐ。行頭が項目の記号の行の前には sep を入れる（文の途中の折り返しはそのままつなぐ）。
+// 本文では sep を改行にして項目ごとに行を分け、選択肢では全角スペースにして区切りを残す。
+func joinWith(lines []string, sep string) string {
 	var b strings.Builder
 	for _, l := range lines {
-		b.WriteString(strings.TrimSpace(l))
+		t := strings.TrimSpace(strings.Trim(l, "　"))
+		if t == "" {
+			continue
+		}
+		if sep != "" && b.Len() > 0 && reItem.MatchString(t) {
+			b.WriteString(sep)
+		}
+		b.WriteString(t)
 	}
 	return b.String()
 }
@@ -119,9 +136,9 @@ func parseBlock(lines []string) block {
 	}
 	chs := make([]Choice, len(labels))
 	for i := range labels {
-		chs[i] = Choice{Label: labels[i], Body: join(chLines[i])}
+		chs[i] = Choice{Label: labels[i], Body: joinWith(chLines[i], "　")}
 	}
-	return block{body: join(body), choices: chs, hasGroup: hasGroup}
+	return block{body: joinWith(body, "\n"), choices: chs, hasGroup: hasGroup}
 }
 
 // ParseQuestions は問題 PDF のテキストから問題（小問含む）を取り出す。
@@ -165,7 +182,7 @@ func ParseQuestions(text string) []Question {
 			}
 		}
 		if len(parts) > 0 {
-			lead := join(head)
+			lead := joinWith(head, "\n")
 			for _, p := range parts {
 				b := parseBlock(p.lines)
 				result = append(result, Question{Number: q.number, SubNumber: p.sub, Lead: lead,
