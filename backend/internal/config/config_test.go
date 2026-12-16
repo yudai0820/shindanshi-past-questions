@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLoad(t *testing.T) {
 	t.Run("DATABASE_URL が未設定ならエラー", func(t *testing.T) {
@@ -77,4 +80,22 @@ func TestLoad(t *testing.T) {
 			t.Errorf("key=%q model=%q", cfg.OpenAIAPIKey, cfg.OpenAIModel)
 		}
 	})
+}
+
+func TestAPIKeyProblem(t *testing.T) {
+	if p := APIKeyProblem("sk-abc123"); p != "" {
+		t.Errorf("正常なキーで問題あり: %s", p)
+	}
+	if p := APIKeyProblem(""); p != "" {
+		t.Errorf("空で問題あり: %s", p)
+	}
+	for _, k := range []string{"sk-abc\n123", "sk-abc 123", "sk-ａｂｃ"} {
+		p := APIKeyProblem(k)
+		if p == "" {
+			t.Errorf("%q で問題なしになった", k)
+		}
+		if strings.Contains(p, "abc") {
+			t.Errorf("メッセージにキーの中身が入っている: %s", p)
+		}
+	}
 }

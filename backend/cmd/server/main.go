@@ -43,7 +43,10 @@ func run(logger *slog.Logger) error {
 		Store:  st,
 		Limits: handler.Limits{PerGuest: cfg.ScoringLimitPerGuest, Global: cfg.ScoringLimitGlobal},
 	}
-	if cfg.OpenAIAPIKey != "" {
+	if problem := config.APIKeyProblem(cfg.OpenAIAPIKey); problem != "" {
+		// キーの中身は出さない。設定し直すまで採点は使えない（503）
+		logger.Error("OPENAI_API_KEY is invalid; essay scoring is disabled", "problem", problem)
+	} else if cfg.OpenAIAPIKey != "" {
 		essay.Scorer = scoring.NewOpenAI(cfg.OpenAIAPIKey, cfg.OpenAIModel)
 	} else {
 		logger.Warn("OPENAI_API_KEY is not set; essay scoring is disabled")
