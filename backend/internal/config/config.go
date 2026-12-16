@@ -74,3 +74,24 @@ func getenv(key, fallback string) string {
 	}
 	return fallback
 }
+
+// APIKeyProblem は、API キーを HTTP ヘッダーに使えない理由を返す（問題なければ空文字）。
+// キーの中身は返さず、文字数と不正な文字の数・位置だけを返す（ログに出すため）。
+func APIKeyProblem(key string) string {
+	if key == "" {
+		return ""
+	}
+	bad, first := 0, -1
+	for i, r := range key {
+		if r < 0x21 || r == 0x7f || r > 0x7e {
+			bad++
+			if first < 0 {
+				first = i
+			}
+		}
+	}
+	if bad == 0 {
+		return ""
+	}
+	return fmt.Sprintf("API キーに使えない文字（空白・改行・全角文字など）が %d 個ある（最初は %d バイト目、キーは %d バイト）", bad, first+1, len(key))
+}
