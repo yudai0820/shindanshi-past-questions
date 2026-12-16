@@ -72,6 +72,28 @@ func cleanLines(text string) []string {
 		}
 		out = append(out, s)
 	}
+	return dropRubyLines(out)
+}
+
+// dropRubyLines は、ふりがな（ルビ）だけの行を取り除く（#84）。
+// ルビは漢字の上に置かれるため、本文の基準の字下げより深い位置にある、ひらがな・カタカナと空白だけの短い行をルビとみなす。
+// 選択肢の行（「ア　…」）や、本文と同じ字下げの行（折り返しでひらがなだけになった本文）は残す。
+func dropRubyLines(lines []string) []string {
+	var nonEmpty []string
+	for _, l := range lines {
+		if strings.TrimSpace(strings.Trim(l, "　")) != "" {
+			nonEmpty = append(nonEmpty, l)
+		}
+	}
+	base := modeIndent(nonEmpty)
+	out := lines[:0:0]
+	for _, l := range lines {
+		t := strings.TrimSpace(strings.Trim(l, "　"))
+		if t != "" && !reChoice.MatchString(l) && isRubyLine(t) && indentWidth(l) >= base+rubyMinExtraIndent {
+			continue
+		}
+		out = append(out, l)
+	}
 	return out
 }
 
