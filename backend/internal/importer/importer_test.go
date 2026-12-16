@@ -212,3 +212,40 @@ func TestJoinWith(t *testing.T) {
 		t.Errorf("\n got %q\nwant %q", got, want)
 	}
 }
+
+func TestParseQuestionsDropsRubyLines(t *testing.T) {
+	// 架空の問題。本文の途中と選択肢の間に、深く字下げされたルビだけの行がある
+	text := `
+第１問
+架空の会社は、地元の
+                    しょう ゆ
+醤油を使った商品を作っている。正しいものを選べ。
+ア  流暢な説明をする。
+                         りゅうちょう
+イ  別の選択肢
+ウ  さらに別の選択肢
+`
+	qs := ParseQuestions(text)
+	if len(qs) != 1 {
+		t.Fatalf("問題数 = %d", len(qs))
+	}
+	if want := "架空の会社は、地元の醤油を使った商品を作っている。正しいものを選べ。"; qs[0].Body != want {
+		t.Errorf("本文\n got %q\nwant %q", qs[0].Body, want)
+	}
+	if got := qs[0].Choices[0].Body; got != "流暢な説明をする。" {
+		t.Errorf("選択肢ア = %q", got)
+	}
+	if len(qs[0].Choices) != 3 {
+		t.Errorf("選択肢の数 = %d", len(qs[0].Choices))
+	}
+}
+
+func TestDropRubyLinesKeepsBodyAndChoices(t *testing.T) {
+	// 本文と同じ字下げのひらがなだけの行と、選択肢の行は残す
+	// 選択肢の折り返しで、記号の分だけ深く字下げされたひらがなだけの行も残す
+	lines := []string{"本文の一行目で", "していきたい", "ア  いち", "    ことができる", "イ  に"}
+	got := dropRubyLines(lines)
+	if len(got) != len(lines) {
+		t.Errorf("行が消えた: %q", got)
+	}
+}
