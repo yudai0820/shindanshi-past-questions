@@ -51,6 +51,12 @@ jobs:
           if [ "$YEAR" -ge 2019 ]; then era=$(printf 'r%02d' $((YEAR - 2018))); else era=$(printf 'h%02d' $((YEAR - 1988))); fi
           ERA=$(echo "$era" | tr a-z A-Z)
           page="$BASE/contents/010_c_/010_c_${era}_shiken/${ERA}_1ji_shiken_kaitou.html"
+          # 年度のページに「正解と配点」のリンクがあればそれを使う（令和元年度は規則から外れるため）
+          yearpage="$BASE/contents/010_c_/010_${era}_shiken.html"
+          if curl -fsSL -o out/yearpage.html "$yearpage"; then
+            found=$(python3 tools/import/kaitou_page.py out/yearpage.html "$yearpage")
+            if [ -n "$found" ]; then page="$found"; fi
+          fi
           echo "正解と配点のページ: $page"
           curl -fsSL -o out/kaitou.html "$page" || { echo "::error::正解と配点のページが見つからない"; exit 1; }
           python3 tools/import/answer_links.py out/kaitou.html "$page" > out/answers.txt
