@@ -23,6 +23,7 @@ type fakeStore struct {
 	stats       []store.SubjectStats
 	caseList    []store.CaseSummary
 	caseDetail  store.CaseDetail
+	figure      []byte
 
 	key     store.QuestionKey
 	saved   *[]savedAnswer
@@ -71,6 +72,10 @@ func (f fakeStore) ListCases(context.Context) ([]store.CaseSummary, error) {
 
 func (f fakeStore) GetCase(context.Context, string) (store.CaseDetail, error) {
 	return f.caseDetail, f.err
+}
+
+func (f fakeStore) GetFigure(context.Context, string, int) ([]byte, error) {
+	return f.figure, f.err
 }
 
 func (f fakeStore) CountSubjects(context.Context) (int, error) {

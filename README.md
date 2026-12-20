@@ -90,6 +90,7 @@ go -C backend run ./cmd/importer --subject C --year 2026 \
   --source-url <問題 PDF の URL> --dry-run   # --dry-run を外すと投入する
 ```
 
+- `--figures` を付けると、図表を含む問題・選択肢が図の問題の範囲を画像にして DB（`question_figures`）に保存します（`pdftoppm` が必要。問題画面に表示されます）
 - 出力は件数・照合結果・取り込めなかった問題の番号と理由だけです（問題文は出しません）
 - 本番への取り込みは GitHub Actions で行います（1次：`Import past questions`、2次：`Import 2nd-stage cases`。どちらも手動実行で、既定は dry-run）
 - 2次の事例は `go -C backend run ./cmd/caseimporter --case A --year 2026 --pdf <問題 PDF> --source-url <URL> --dry-run` で取り込みます

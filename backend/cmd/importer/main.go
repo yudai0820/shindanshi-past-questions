@@ -4,7 +4,8 @@
 //
 //	importer --subject A --year 2026 --questions q.pdf --answers a.pdf --source-url https://... [--dry-run]
 //
-// pdftotext（poppler-utils）が必要。DB の接続先は環境変数 DATABASE_URL。
+// --figures を付けると、図表の問題と選択肢が図の問題の範囲を画像（PNG）にして保存する（#29）。
+// pdftotext・pdftoppm（poppler-utils）が必要。DB の接続先は環境変数 DATABASE_URL。
 // 標準出力には件数・照合結果・NG の問題番号と理由だけを出し、問題文・選択肢の本文は出さない。
 package main
 
@@ -24,10 +25,15 @@ import (
 // questionStore は投入先。テストではフェイクに差し替える。
 type questionStore interface {
 	UpsertQuestions(ctx context.Context, subjectID, year int, sourceURL string, qs []store.ImportQuestion) error
+	ReplaceFigures(ctx context.Context, subjectID, year int, figs []store.ImportFigure) error
 }
 
 type deps struct {
 	extract func(ctx context.Context, pdfPath string) (string, error)
+	// layout は座標つきのレイアウト（--figures のときだけ使う）。
+	layout func(ctx context.Context, pdfPath string) (string, error)
+	// render は問題の範囲を PNG にする（--figures で --dry-run でないときだけ使う）。
+	render func(ctx context.Context, pdfPath string, r importer.Region) ([]byte, error)
 	// openStore は DB に接続する。--dry-run のときは呼ばれない。
 	openStore func() (questionStore, func(), error)
 	out       io.Writer
@@ -36,6 +42,8 @@ type deps struct {
 func main() {
 	d := deps{
 		extract: pdftotext,
+		layout:  pdftotextLayout,
+		render:  pdftoppm,
 		openStore: func() (questionStore, func(), error) {
 			url := os.Getenv("DATABASE_URL")
 			if url == "" {
@@ -74,6 +82,7 @@ func run(ctx context.Context, args []string, d deps) error {
 	apdf := fs.String("answers", "", "正解 PDF のパス")
 	sourceURL := fs.String("source-url", "", "取り込み元の問題 PDF の URL")
 	dryRun := fs.Bool("dry-run", false, "DB に書かずにレポートだけ出す")
+	figures := fs.Bool("figures", false, "図表の問題と、選択肢が図の問題の範囲を画像にして保存する（pdftoppm が必要）")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -100,8 +109,43 @@ func run(ctx context.Context, args []string, d deps) error {
 		return fmt.Errorf("正解 PDF の読み取り: %w", err)
 	}
 
-	res := importer.Validate(importer.ParseQuestions(qtext), importer.ParseAnswers(atext))
+	qs := importer.ParseQuestions(qtext)
+	var regions map[importer.QuestionKey][]importer.Region
+	var figureOK func(number, sub int) bool
+	if *figures {
+		layout, err := d.layout(ctx, *qpdf)
+		if err != nil {
+			return fmt.Errorf("問題 PDF のレイアウトの読み取り: %w", err)
+		}
+		pages, err := importer.ParseLayout(layout)
+		if err != nil {
+			return fmt.Errorf("問題 PDF のレイアウトの読み取り: %w", err)
+		}
+		regions = importer.FigureRegions(pages)
+		var filled map[importer.QuestionKey]bool
+		qs, filled = importer.FillFigureChoices(qs, pages, regions)
+		// 本文の空を許すのは、記号を補った問題（選択肢が図の問題）だけ。通常の問題の選択肢のパース失敗は NG のまま
+		figureOK = func(number, sub int) bool { return filled[importer.QuestionKey{Number: number, Sub: sub}] }
+	}
+
+	res := importer.ValidateWithFigures(qs, importer.ParseAnswers(atext), figureOK)
 	report(d.out, *subject, *year, res)
+
+	var figs []store.ImportFigure
+	if *figures {
+		targets := figureTargets(d.out, res.Valid, regions)
+		if !*dryRun && len(res.Valid) > 0 {
+			var err error
+			if figs, err = renderFigures(ctx, d, *qpdf, targets, regions); err != nil {
+				return fmt.Errorf("図表の画像の作成: %w", err)
+			}
+		}
+		n := 0
+		for _, t := range targets {
+			n += len(regions[t])
+		}
+		fmt.Fprintf(d.out, "図表の画像: 対象 %d 問 / 画像 %d 枚\n", len(targets), n)
+	}
 
 	if len(res.Valid) == 0 {
 		return errors.New("取り込める問題がない")
@@ -120,7 +164,31 @@ func run(ctx context.Context, args []string, d deps) error {
 		return fmt.Errorf("DB への投入: %w", err)
 	}
 	fmt.Fprintf(d.out, "投入完了: %d 件\n", len(res.Valid))
+	if *figures {
+		if err := st.ReplaceFigures(ctx, subjectID, *year, figs); err != nil {
+			return fmt.Errorf("図表の画像の投入: %w", err)
+		}
+		fmt.Fprintf(d.out, "図表の画像を投入: %d 問\n", len(figs))
+	}
 	return nil
+}
+
+// figureTargets は、画像にする問題（図表を含む可能性がある問題と、選択肢が図の問題）を返す。
+// 範囲が見つからない問題は、問題番号だけを出力する。
+func figureTargets(w io.Writer, vs []importer.Valid, regions map[importer.QuestionKey][]importer.Region) []importer.QuestionKey {
+	var targets []importer.QuestionKey
+	for _, v := range vs {
+		if !v.HasFigure() && !v.EmptyChoices() {
+			continue
+		}
+		k := importer.QuestionKey{Number: v.Number, Sub: v.SubNumber}
+		if len(regions[k]) == 0 {
+			fmt.Fprintf(w, "図 第%d問 %s: 画像にする範囲が見つからない\n", v.Number, subLabel(v.SubNumber))
+			continue
+		}
+		targets = append(targets, k)
+	}
+	return targets
 }
 
 func toImport(vs []importer.Valid) []store.ImportQuestion {
@@ -128,7 +196,7 @@ func toImport(vs []importer.Valid) []store.ImportQuestion {
 	for _, v := range vs {
 		q := store.ImportQuestion{
 			Number: v.Number, SubNumber: v.SubNumber, Lead: v.Lead, Body: v.Body,
-			Points: v.Points, AnswerLabel: v.AnswerLabel, HasFigure: v.HasFigure(),
+			Points: v.Points, AnswerLabel: v.AnswerLabel, HasFigure: v.HasFigure() || v.EmptyChoices(),
 		}
 		for _, c := range v.Choices {
 			q.Choices = append(q.Choices, store.ImportChoice{Label: c.Label, Body: c.Body, IsCorrect: c.Label == v.AnswerLabel})

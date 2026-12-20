@@ -167,6 +167,41 @@ paths:
                       $ref: "#/components/schemas/SubjectStats"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /exam1/questions/{questionId}/figures/{seq}:
+    get:
+      operationId: getQuestionFigure
+      summary: 問題の図表の画像（PNG）を返す
+      description: |
+        問題の PDF から切り出した画像。問題の取得結果の figure_count が 1 以上のとき、seq は 1〜figure_count。
+        長めにキャッシュしてよい（Cache-Control: private, max-age=86400。共有キャッシュには載せない）。
+      tags: [exam1]
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: seq
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: PNG 画像
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /me/review:
     get:
       operationId: getMyReview
@@ -455,7 +490,7 @@ components:
           type: string
     Question:
       type: object
-      required: [id, number, sub_number, lead, body, points, choices, answer_label, has_figure, explanation]
+      required: [id, number, sub_number, lead, body, points, choices, answer_label, has_figure, figure_count, explanation]
       properties:
         id:
           type: string
@@ -484,6 +519,13 @@ components:
         has_figure:
           type: boolean
           description: 図表を含む可能性
+        figure_count:
+          type: integer
+          minimum: 0
+          description: |
+            問題の PDF から切り出した画像の枚数。0 なら画像なし。
+            画像は GET /exam1/questions/{questionId}/figures/{seq}（seq は 1〜figure_count）で取得し、本文の下に順に表示する。
+            選択肢が図（グラフ）の問題は、選択肢の body が空文字で、記号は choices の label を使う
         explanation:
           type: [string, "null"]
           description: AI（Claude）が作成した解説（正解の理由と、各選択肢が誤りの理由）。未作成は null

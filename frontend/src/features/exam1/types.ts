@@ -18,8 +18,10 @@ export type Question = {
   choices: Choice[];
   /** 正解の選択肢の番号（0 始まり） */
   correctIndex: number;
-  /** 図表を含む可能性（図表の画像は未対応） */
+  /** 図表を含む可能性 */
   hasFigure: boolean;
+  /** 問題の PDF から切り出した画像の URL（本文の下に順に表示する。なければ空） */
+  figureUrls: string[];
   /** AI が作成した解説（未作成は null） */
   explanation: string | null;
 };

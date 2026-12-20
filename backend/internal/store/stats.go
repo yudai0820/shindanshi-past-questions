@@ -61,6 +61,7 @@ func (s *Store) ListReviewQuestions(ctx context.Context, ownerID string, subject
 	}
 	rows, err := s.db.QueryContext(ctx, latestAnswers+`
 SELECT q.id, q.number, q.sub_number, q.lead, q.body, q.points, q.answer_label, q.has_figure, q.explanation,
+       (SELECT COUNT(*) FROM question_figures f WHERE f.question_id = q.id),
        c.label, c.body
 FROM questions q
 JOIN latest l ON l.question_id = q.id AND NOT l.is_correct

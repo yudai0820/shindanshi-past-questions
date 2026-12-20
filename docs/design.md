@@ -301,7 +301,13 @@ flowchart LR
 
 - ツール：`backend/cmd/importer`（読み取りと検証は `backend/internal/importer`、投入は `internal/store`）
 - **問題データはリポジトリに置かない**（公式サイトの利用条件を確認中のため）。ログ・Issue・PR にも問題文を出さず、件数と照合結果だけを出す
-- 図・グラフは PDF 内で線で描かれていてテキストにならないため、別途画像として取り込む（#29）。選択肢がグラフの問題は現状取り込めない
+- 図・グラフは PDF 内で線で描かれていてテキストにならないため、問題の範囲を画像として取り込む（#29）。`--figures` を付けたときだけ動く（`pdftoppm` が必要。CI のテストはフェイクに差し替え、poppler を必須にしない）
+  - 範囲の特定：`pdftotext -bbox-layout` の座標から、「第N問」「（設問N）」の見出しの位置を求め、見出しから次の見出しの直前までを問題の範囲とする（ページ番号・フッターは除く）。小問がある問題の最初の小問は「第N問」の見出しから始め、共通の本文・図表も含める。問題がページをまたぐときはページごとに複数枚にする
+  - 画像にする問題：図表を含む可能性がある問題（`has_figure`）と、選択肢が図の問題
+  - 選択肢が図（グラフ）の問題：選択肢を4〜5個読み取れなかったとき、範囲の中の単独の「ア」「イ」…を数えて、本文が空の選択肢（記号だけ）を補う。範囲が分かる問題だけ、選択肢の本文が空でも取り込む。この問題の `has_figure` は true にする。選択肢の中身は画像で見せる
+  - 保存：`pdftoppm -r 150 -png -f <page> -l <page> -x -y -W -H` で範囲を PNG にし、DB の `question_figures`（`question_id`・`seq`・`png`・`width`・`height`）に保存する。再取り込みでは対象の問題の画像を入れ替える。リポジトリや公開ストレージには置かない（利用条件を確認中のため #36）
+  - 配信：`GET /api/exam1/questions/{id}/figures/{seq}`（Basic 認証の配下、`Cache-Control: private, max-age=86400`。seq は 32767 以下、範囲外は 404）。問題の取得結果の `figure_count` が枚数
+  - 出力は件数（画像にする問題の数・画像の枚数）と、範囲が見つからない問題の番号だけ。問題文・画像は出さない
 - 解説は公式にないため、AI（OpenAI API、既定 `gpt-5.4-mini`。2次の採点と同じ提供元）で作成する（#45）。ツール：`backend/cmd/explainer`（AI の呼び出しは `internal/explain` の `Explainer` インターフェース、保存は `internal/store`）
   - 解説が未作成（`explanation IS NULL`）の問題だけを対象にするため再実行できる。実行前に件数とトークン・費用の見積もりを表示し、`--dry-run` で見積もりだけ出せる。API の呼び出しが3回続けて失敗したら打ち切る
   - 「正解の理由」と「正解以外の各選択肢がなぜ誤りか」を作らせ、全選択肢に理由があるか検証してから `【正解の理由】`・`【誤りの選択肢】` の形の文字列で保存する。モデルは `explanation_model`、人の確認済みかは `explanation_reviewed` に持つ
@@ -465,7 +471,7 @@ erDiagram
 - `cases.body` は与件文、`cases.intent` は公式の「出題の趣旨」
 - `cases`・`case_questions`・`essay_answers`・`scorings` はマイグレーション `000004` で作成済み（事例データの投入は別 Issue）。`scorings.prompt_version` は採点プロンプトのバージョン。`essay_answers (owner_id, submitted_at)` のインデックスで1日の回数を数える
 - `scorings.feedback` は観点別評価・講評・改善のヒント（JSON）。`model` と `prompt_version` で「どのモデル・どの採点基準で採点したか」を残す
-- 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`explanation`・`explanation_model`・`explanation_reviewed` はマイグレーション `000005` で追加済み（問題一覧 API が `explanation` を返す）。`topic_id`・`level`・`image_path`・`all_correct` は後続で追加する
+- 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`explanation`・`explanation_model`・`explanation_reviewed` はマイグレーション `000005` で追加済み（問題一覧 API が `explanation` を返す）。図表の画像は `question_figures` テーブル（マイグレーション `000006`、RLS 有効）に保存する（問題の取得結果の `figure_count`）。`topic_id`・`level`・`image_path`・`all_correct` は後続で追加する（`image_path` は `question_figures` で置き換えたため作らない）
 - 1次の `answers` はマイグレーション `000003` で作成済み（`choice_label`：選んだ選択肢の記号、`is_correct`：保存時に DB の正解で判定した結果。`owner_id, answered_at` にインデックス、RLS 有効）。ゲストID は Cookie `guest_id`（UUID、HttpOnly・Secure・SameSite=Lax、1年）で、`POST /api/answers` の初回呼び出しで発行する
 - 1次の問題データは公式サイトの PDF から取り込みツールで投入する（→ 4.9）。リポジトリには置かない。2次の事例データの扱いは別途決める
 

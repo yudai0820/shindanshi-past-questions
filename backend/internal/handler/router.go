@@ -22,6 +22,7 @@ type Store interface {
 	ListReviewQuestions(ctx context.Context, ownerID string, subjectID int) ([]store.Question, error)
 	ListCases(ctx context.Context) ([]store.CaseSummary, error)
 	GetCase(ctx context.Context, id string) (store.CaseDetail, error)
+	GetFigure(ctx context.Context, questionID string, seq int) ([]byte, error)
 }
 
 // NewRouter は API のルーティングを組み立てる。
@@ -35,6 +36,7 @@ func NewRouter(logger *slog.Logger, store Store, auth BasicAuth, essay Essay) ht
 	mux.HandleFunc("GET /api/subjects", h.listSubjects)
 	mux.HandleFunc("GET /api/subjects/{subjectId}/years", h.listYears)
 	mux.HandleFunc("GET /api/subjects/{subjectId}/years/{year}/questions", h.listQuestions)
+	mux.HandleFunc("GET /api/exam1/questions/{questionId}/figures/{seq}", h.getFigure)
 	mux.HandleFunc("POST /api/answers", h.postAnswer)
 	mux.HandleFunc("GET /api/me/stats", h.getStats)
 	mux.HandleFunc("GET /api/me/review", h.listReview)

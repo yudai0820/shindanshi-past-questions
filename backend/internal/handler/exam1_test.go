@@ -52,6 +52,45 @@ func TestListYears(t *testing.T) {
 	}
 }
 
+func TestGetFigure(t *testing.T) {
+	const id = "123e4567-e89b-12d3-a456-426614174000"
+	rec := get(t, fakeStore{figure: []byte("PNGDATA")}, "/api/exam1/questions/"+id+"/figures/1")
+	if rec.Code != http.StatusOK || rec.Body.String() != "PNGDATA" {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "image/png" {
+		t.Errorf("content-type = %q", ct)
+	}
+	if cc := rec.Header().Get("Cache-Control"); cc != "private, max-age=86400" {
+		t.Errorf("cache-control = %q", cc)
+	}
+	// SMALLINT の範囲外は DB に問い合わせず 404（上限ちょうどは store まで通る）
+	for _, seq := range []string{"32768", "40000", "1048576"} {
+		if rec := get(t, fakeStore{figure: []byte("x")}, "/api/exam1/questions/"+id+"/figures/"+seq); rec.Code != http.StatusNotFound {
+			t.Errorf("seq=%s: status = %d", seq, rec.Code)
+		}
+	}
+	if rec := get(t, fakeStore{figure: []byte("x")}, "/api/exam1/questions/"+id+"/figures/32767"); rec.Code != http.StatusOK {
+		t.Errorf("seq=32767: status = %d", rec.Code)
+	}
+	for _, path := range []string{
+		"/api/exam1/questions/not-a-uuid/figures/1",
+		"/api/exam1/questions/" + id + "/figures/0",
+		"/api/exam1/questions/" + id + "/figures/x",
+	} {
+		if rec := get(t, fakeStore{}, path); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d", path, rec.Code)
+		}
+	}
+	if rec := get(t, fakeStore{err: store.ErrNotFound}, "/api/exam1/questions/"+id+"/figures/9"); rec.Code != http.StatusNotFound {
+		t.Errorf("not found: status = %d", rec.Code)
+	}
+	rec = get(t, fakeStore{err: errors.New("db down")}, "/api/exam1/questions/"+id+"/figures/1")
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "db down") {
+		t.Errorf("internal: status=%d body=%s", rec.Code, rec.Body)
+	}
+}
+
 func TestListQuestions(t *testing.T) {
 	sub := 2
 	s := fakeStore{questions: []store.Question{
@@ -61,7 +100,7 @@ func TestListQuestions(t *testing.T) {
 				{Label: "ア", Body: "a"}, {Label: "イ", Body: "b"}, {Label: "ウ", Body: "c"},
 				{Label: "エ", Body: "d"}, {Label: "オ", Body: "e"},
 			},
-			AnswerLabel: "オ", HasFigure: true, Explanation: "【正解の理由】\n理由",
+			AnswerLabel: "オ", HasFigure: true, FigureCount: 2, Explanation: "【正解の理由】\n理由",
 		},
 		{ID: "q2", Number: 2, Body: "小問なし", Points: 3, Choices: []store.Choice{{Label: "ア", Body: "a"}}, AnswerLabel: "ア"},
 	}}
@@ -79,7 +118,7 @@ func TestListQuestions(t *testing.T) {
 		t.Fatalf("got %d questions", len(got.Questions))
 	}
 	q := got.Questions[0]
-	if q.SubNumber == nil || *q.SubNumber != 2 || len(q.Choices) != 5 || q.AnswerLabel != "オ" || !q.HasFigure {
+	if q.SubNumber == nil || *q.SubNumber != 2 || len(q.Choices) != 5 || q.AnswerLabel != "オ" || !q.HasFigure || q.FigureCount != 2 {
 		t.Errorf("q1 = %+v", q)
 	}
 	if q.Explanation == nil || !strings.Contains(*q.Explanation, "理由") {

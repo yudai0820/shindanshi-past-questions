@@ -38,6 +38,7 @@ type questionJSON struct {
 	Choices     []choiceJSON `json:"choices"`
 	AnswerLabel string       `json:"answer_label"`
 	HasFigure   bool         `json:"has_figure"`
+	FigureCount int          `json:"figure_count"`
 	Explanation *string      `json:"explanation"`
 }
 
@@ -122,6 +123,40 @@ func (h *handlers) listQuestions(w http.ResponseWriter, r *http.Request) {
 	}{toQuestionsJSON(questions)})
 }
 
+// maxFigureSeq は図表の画像の番号の上限（DB の SMALLINT の最大値）。
+const maxFigureSeq = 32767
+
+// getFigure は問題の図表の画像（PNG）を返す。画像は再取り込みまで変わらないので長めにキャッシュする。
+// 公式 PDF の利用条件の確認中のため、共有キャッシュには載せない（private）。
+func (h *handlers) getFigure(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("questionId")
+	seq, ok := parsePositiveInt(r.PathValue("seq"))
+	if !isUUID(id) || !ok {
+		writeError(w, http.StatusBadRequest, "invalid_request", "問題・画像の指定が不正です")
+		return
+	}
+	// question_figures.seq は SMALLINT。範囲外は DB に問い合わせず 404 にする
+	if seq > maxFigureSeq {
+		writeError(w, http.StatusNotFound, "not_found", "指定された画像は存在しません")
+		return
+	}
+	ctx, cancel := queryContext(r)
+	defer cancel()
+	png, err := h.store.GetFigure(ctx, id, seq)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "指定された画像は存在しません")
+		return
+	}
+	if err != nil {
+		h.fail(w, "get figure", err)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(png)
+}
+
 func toQuestionsJSON(questions []store.Question) []questionJSON {
 	out := make([]questionJSON, len(questions))
 	for i, q := range questions {
@@ -136,7 +171,7 @@ func toQuestionsJSON(questions []store.Question) []questionJSON {
 		}
 		out[i] = questionJSON{
 			ID: q.ID, Number: q.Number, SubNumber: q.SubNumber, Lead: q.Lead, Body: q.Body,
-			Points: q.Points, Choices: choices, AnswerLabel: q.AnswerLabel, HasFigure: q.HasFigure,
+			Points: q.Points, Choices: choices, AnswerLabel: q.AnswerLabel, HasFigure: q.HasFigure, FigureCount: q.FigureCount,
 			Explanation: expl,
 		}
 	}
