@@ -5,6 +5,8 @@ import {
   isCurrent,
   menuButtonLabel,
   toggleMenu,
+  MENU_ITEMS,
+  isAvailable,
 } from "./nav";
 
 describe("isCurrent", () => {
@@ -30,5 +32,20 @@ describe("メニューの開閉", () => {
   it("ボタンのラベルが状態に合う", () => {
     expect(menuButtonLabel(MENU_CLOSED)).toBe("メニューを開く");
     expect(menuButtonLabel({ open: true })).toBe("メニューを閉じる");
+  });
+});
+
+describe("メニューの項目", () => {
+  it("ログインと学習履歴だけ", () => {
+    expect(MENU_ITEMS.map((i) => i.label)).toEqual(["ログイン", "学習履歴"]);
+  });
+  it("どちらも 1/5 リリース予定で、まだ押せない", () => {
+    for (const item of MENU_ITEMS) {
+      expect(item.release).toBe("1/5 リリース予定");
+      expect(isAvailable(item)).toBe(false);
+    }
+  });
+  it("release がなければ押せる", () => {
+    expect(isAvailable({ label: "x", href: "/x" })).toBe(true);
   });
 });
