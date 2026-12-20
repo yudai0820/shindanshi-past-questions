@@ -273,6 +273,19 @@ export function Exam1Practice({
         )}
 
         <div className="order-2 flex min-w-0 flex-col gap-4">
+          {/* スキップは画面上部に置く（下までスクロールしなくても押せるように） */}
+          {!answered && (
+            <div className="-mb-2 flex justify-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={skip}
+                className="min-h-11 px-3 text-sm text-muted-foreground"
+              >
+                スキップ
+              </Button>
+            </div>
+          )}
           <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
             <h1 className="text-sm font-bold text-primary">
               {questionTitle(question)}
@@ -371,17 +384,6 @@ export function Exam1Practice({
               );
             })}
           </ul>
-
-          {!answered && (
-            <Button
-              variant="ghost"
-              size="lg"
-              onClick={skip}
-              className="min-h-11 w-full text-base text-muted-foreground"
-            >
-              スキップ
-            </Button>
-          )}
         </div>
 
         {answered && (
