@@ -119,7 +119,8 @@ go -C backend run ./cmd/explainer --subject C --year 2026 --limit 10
 | 名前 | 種類・設定場所 | 用途 |
 |---|---|---|
 | `DATABASE_URL` | Vercel の環境変数（Production） | backend から Supabase への接続（Transaction pooler、ポート 6543） |
-| `BASIC_AUTH_USER` | Vercel の環境変数（Production） | アプリ全体の Basic 認証の ID。`BASIC_AUTH_PASSWORD` と両方が設定されているときだけ認証を有効にする（未設定のローカル開発では認証なし）。2026-12-21 から本番は解除中（2つの変数の対象を Preview に移している。戻すときは対象を Production にして再デプロイ） |
+| `BASIC_AUTH_USER` | Vercel の環境変数（Production） | アプリ全体の Basic 認証の ID。`BASIC_AUTH_PASSWORD` と両方が設定されているときだけ認証を有効にする（未設定のローカル開発では認証なし）。本番では `BASIC_AUTH_DISABLED` で解除中 |
+| `BASIC_AUTH_DISABLED` | Vercel の環境変数（Production） | `true` なら ID・パスワードが設定されていても Basic 認証をかけない（frontend の `src/proxy.ts` と backend）。2026-12-21 から本番は `true`。ID・パスワードを消さずにこの値で解除するのは、ビルドが公開中の本番 API からデータを取得するため（認証中の旧デプロイから取得するのに ID・パスワードが要る） |
 | `BASIC_AUTH_PASSWORD` | Vercel の環境変数（Production） | アプリ全体の Basic 認証のパスワード（frontend の `src/proxy.ts` と backend の両方で使う） |
 | `OPENAI_API_KEY` | Vercel の環境変数（Production）・GitHub の Secret | OpenAI の API キー。Vercel では2次の AI 採点で backend だけが読む（未設定なら `POST /api/essay-answers` は 503）。GitHub では1次の解説の作成（`cmd/explainer`、ワークフロー `Explain questions`）で使う |
 | `OPENAI_MODEL` | Vercel の環境変数・ワークフロー入力（任意） | 採点・解説の作成に使うモデル。未設定なら `gpt-5.4-mini` |

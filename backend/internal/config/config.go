@@ -45,6 +45,13 @@ func Load() (Config, error) {
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("config: DATABASE_URL is not set")
 	}
+	// BASIC_AUTH_DISABLED=true なら、ID・パスワードが設定されていても認証をかけない。
+	// ビルドは公開中の本番 API から取得するため、認証を解除するデプロイでは
+	// ID・パスワードを残したまま（ビルドが旧デプロイに認証付きで取得できるように）この値で解除する
+	if isTrue(os.Getenv("BASIC_AUTH_DISABLED")) {
+		cfg.BasicAuthUser = ""
+		cfg.BasicAuthPassword = ""
+	}
 	var err error
 	if cfg.ScoringLimitPerGuest, err = getenvInt("SCORING_DAILY_LIMIT_PER_GUEST", 5); err != nil {
 		return Config{}, err
@@ -94,4 +101,9 @@ func APIKeyProblem(key string) string {
 		return ""
 	}
 	return fmt.Sprintf("API キーに使えない文字（空白・改行・全角文字など）が %d 個ある（最初は %d バイト目、キーは %d バイト）", bad, first+1, len(key))
+}
+
+// isTrue は環境変数の値が "true"（大文字小文字・前後の空白は問わない）か。
+func isTrue(v string) bool {
+	return strings.EqualFold(strings.TrimSpace(v), "true")
 }

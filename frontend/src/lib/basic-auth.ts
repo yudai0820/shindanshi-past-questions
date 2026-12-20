@@ -2,9 +2,12 @@
 export type BasicAuthConfig = {
   user: string | undefined;
   password: string | undefined;
+  /** BASIC_AUTH_DISABLED。"true" なら ID・パスワードがあっても認証をかけない */
+  disabled?: string | undefined;
 };
 
 export function isBasicAuthEnabled(config: BasicAuthConfig): boolean {
+  if (config.disabled?.trim().toLowerCase() === "true") return false;
   return Boolean(config.user) && Boolean(config.password);
 }
 

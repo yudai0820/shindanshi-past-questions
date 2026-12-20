@@ -20,6 +20,12 @@ describe("isBasicAuthEnabled", () => {
     expect(isBasicAuthEnabled({ user: undefined, password: "b" })).toBe(false);
     expect(isBasicAuthEnabled({ user: "", password: "" })).toBe(false);
   });
+  it("disabled が true なら無効（false などは無視）", () => {
+    expect(isBasicAuthEnabled({ ...config, disabled: "true" })).toBe(false);
+    expect(isBasicAuthEnabled({ ...config, disabled: " TRUE " })).toBe(false);
+    expect(isBasicAuthEnabled({ ...config, disabled: "false" })).toBe(true);
+    expect(isBasicAuthEnabled({ ...config, disabled: "" })).toBe(true);
+  });
 });
 
 describe("safeEqual", () => {

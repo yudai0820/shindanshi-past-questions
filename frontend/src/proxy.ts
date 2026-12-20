@@ -3,12 +3,13 @@ import type { NextRequest } from "next/server";
 import { isAuthorized } from "@/lib/basic-auth";
 
 // 全ページに Basic 認証をかける。
-// BASIC_AUTH_USER・BASIC_AUTH_PASSWORD の両方が設定されているときだけ有効。
+// BASIC_AUTH_USER・BASIC_AUTH_PASSWORD の両方が設定されているときだけ有効。BASIC_AUTH_DISABLED=true なら無効。
 // /api/* は Vercel が backend に直接転送するため、backend 側でも別にチェックしている。
 export function proxy(request: NextRequest) {
   const ok = isAuthorized(request.headers.get("authorization"), {
     user: process.env.BASIC_AUTH_USER,
     password: process.env.BASIC_AUTH_PASSWORD,
+    disabled: process.env.BASIC_AUTH_DISABLED,
   });
   if (ok) return NextResponse.next();
 
