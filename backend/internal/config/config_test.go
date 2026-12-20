@@ -26,6 +26,20 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
+	t.Run("BASIC_AUTH_DISABLED=true なら Basic 認証を無効にする", func(t *testing.T) {
+		t.Setenv("DATABASE_URL", "postgres://example")
+		t.Setenv("BASIC_AUTH_USER", "u")
+		t.Setenv("BASIC_AUTH_PASSWORD", "p")
+		t.Setenv("BASIC_AUTH_DISABLED", " TRUE ")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cfg.BasicAuthUser != "" || cfg.BasicAuthPassword != "" {
+			t.Errorf("BasicAuth = %q/%q, want empty", cfg.BasicAuthUser, cfg.BasicAuthPassword)
+		}
+	})
+
 	t.Run("採点の設定の既定値と上書き", func(t *testing.T) {
 		t.Setenv("DATABASE_URL", "postgres://example")
 		cfg, err := Load()
