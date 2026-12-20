@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>トップ（スマホ・1次／2次のスライド切り替え）</title>
+<title>トップ（スマホ・1次／2次のスライド切り替え・年度のボトムシート）</title>
 <style>
 body{margin:0}
 button{font-family:inherit}
@@ -30,6 +30,23 @@ a{text-decoration:none;color:inherit}
       </ul>
     </section>
   </main>
+</div>
+<!-- 「財務・会計」のカードを押した状態。画面を移さず、下からシートが開いて年度を選ぶ。× か背景のタップで閉じるとトップのまま -->
+<div style="width:375px;height:700px;box-sizing:border-box;margin-top:24px;position:relative;overflow:hidden;background:rgba(22,25,29,.4);font-family:'Noto Sans JP',sans-serif;color:#16191D">
+  <div role="dialog" aria-label="財務・会計" style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:16px 16px 0 0;padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <span style="font-size:20px;font-weight:700">財務・会計</span>
+        <span style="font-size:14px;color:#5F6875">年度を選んでください</span>
+      </div>
+      <button aria-label="閉じる" style="min-width:44px;min-height:44px;border:0;background:transparent;font-size:18px;color:#5F6875">×</button>
+    </div>
+    <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px">
+      <li><a href="#" style="display:flex;min-height:56px;box-sizing:border-box;align-items:center;justify-content:space-between;border:1px solid #DDE1E6;border-radius:12px;padding:0 16px;font-size:16px;font-weight:700">令和8年度<span style="font-size:14px;font-weight:400;color:#5F6875">25問 ›</span></a></li>
+      <li><a href="#" style="display:flex;min-height:56px;box-sizing:border-box;align-items:center;justify-content:space-between;border:1px solid #DDE1E6;border-radius:12px;padding:0 16px;font-size:16px;font-weight:700">令和7年度<span style="font-size:14px;font-weight:400;color:#5F6875">25問 ›</span></a></li>
+      <li><a href="#" style="display:flex;min-height:56px;box-sizing:border-box;align-items:center;justify-content:space-between;border:1px solid #DDE1E6;border-radius:12px;padding:0 16px;font-size:16px;font-weight:700">令和6年度<span style="font-size:14px;font-weight:400;color:#5F6875">25問 ›</span></a></li>
+    </ul>
+  </div>
 </div>
 </body>
 </html>
