@@ -11,7 +11,7 @@ const notoSansJP = Noto_Sans_JP({
 export const metadata: Metadata = {
   title: "中小企業診断士試験対策",
   description:
-    "中小企業診断士試験の対策アプリ。1次試験の過去問演習と、2次試験の記述解答の AI 採点ができます",
+    "中小企業診断士試験の対策アプリ。1次試験の過去問演習と、2次試験の記述解答の AI 採点（1/5 リリース予定）に対応します",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

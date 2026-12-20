@@ -176,6 +176,35 @@ func TestCreateEssayAnswer_Success(t *testing.T) {
 	}
 }
 
+func TestCreateEssayAnswer_Disabled(t *testing.T) {
+	st, sc := essayFixture()
+	router := NewRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), fakeStore{}, BasicAuth{},
+		Essay{Store: st, Scorer: sc, Limits: Limits{PerGuest: 5, Global: 100}, Disabled: true})
+	req := httptest.NewRequest(http.MethodPost, "/api/essay-answers", strings.NewReader(essayJSON("解答です")))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	var got struct {
+		Error struct{ Code, Message string }
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Error.Code != "scoring_not_released" || got.Error.Message != "AI 採点は 1/5 リリース予定です" {
+		t.Errorf("error = %+v", got.Error)
+	}
+	if sc.calls != 0 {
+		t.Errorf("Scorer が %d 回呼ばれた", sc.calls)
+	}
+	if st.created != 0 || st.saved != 0 {
+		t.Errorf("採点回数を消費した: created=%d saved=%d", st.created, st.saved)
+	}
+}
+
 func TestCreateEssayAnswer_IssuesGuestCookie(t *testing.T) {
 	st, sc := essayFixture()
 	rec := postEssay(t, st, sc, essayJSON("解答"), func(r *http.Request) {

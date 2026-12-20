@@ -68,6 +68,7 @@
 | 複数行の入力（解説メモなど） | `Textarea` |
 | 進捗（解答済み 12 / 40 問など） | `Progress` |
 
+- 未リリースの機能は、ボタンを押せない状態（`disabled`）にし、近くに `Badge`（`secondary`）で「AI 採点は 1/5 リリース予定です」のように予定を控えめに出す。予定は定数で持ち（メニューは `lib/nav.ts`、AI 採点は `features/exam2/release.ts`）、1か所の変更で戻せるようにする
 - 見た目を変えたいときは、まず `variant` / `size` で対応し、`className` での上書きは余白や幅の調整にとどめる
 - 例外：`ui/` 配下の小さいサイズ（`text-[0.8rem]`、`size="sm"` の Button など）は使わない。Button は `default` / `lg` を使う（タップ 44px・文字サイズのルールに合わないため）
 - `ui/` 配下のファイルは原則そのまま使う。独自の部品は `src/components/` に作り、中で `ui/` を組み合わせる

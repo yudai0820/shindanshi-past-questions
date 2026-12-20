@@ -27,6 +27,8 @@ type Config struct {
 	// ScoringLimitPerGuest・ScoringLimitGlobal は1日の採点回数の上限（ゲストIDごと・アプリ全体）。
 	ScoringLimitPerGuest int
 	ScoringLimitGlobal   int
+	// ScoringDisabled は SCORING_DISABLED=true のとき true。採点 API は OpenAI を呼ばず 503（scoring_not_released）を返す。
+	ScoringDisabled bool
 }
 
 // Load は環境変数から設定を読み込む。
@@ -41,6 +43,8 @@ func Load() (Config, error) {
 		// 環境変数の設定時に紛れ込んだ前後の空白・改行を除く（改行が残ると Authorization ヘッダーが不正になる）
 		OpenAIAPIKey: strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
 		OpenAIModel:  strings.TrimSpace(os.Getenv("OPENAI_MODEL")),
+
+		ScoringDisabled: isTrue(os.Getenv("SCORING_DISABLED")),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("config: DATABASE_URL is not set")

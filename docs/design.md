@@ -233,6 +233,7 @@ flowchart LR
   → 点数・観点別評価・講評・改善のヒントを DB に保存して返す
 ```
 
+- **未リリースの間の停止**：AI 採点は 1/5 リリース予定。環境変数 `SCORING_DISABLED=true` の間、採点 API は OpenAI を呼ばず・回数も消費せず 503（`scoring_not_released`、「AI 採点は 1/5 リリース予定です」）を返す。画面は `features/exam2/release.ts` の `SCORING_RELEASE` で採点ボタンを押せなくし、残り回数も出さない（`undefined` で元に戻る）
 - **実装**：`backend/internal/scoring`。`Scorer` インターフェースの実装は OpenAI（Chat Completions、`response_format` に JSON Schema を指定）。出力は形式（点数の範囲・4観点の key と順序・評価記号・講評・ヒント）を検証してから保存し、崩れていたら1回だけ再試行、だめなら 502 を返す
 - **利用上限**：ゲストID（Cookie `guest_id`）ごとに1日5回、アプリ全体で1日100回（`SCORING_DAILY_LIMIT_PER_GUEST`・`SCORING_DAILY_LIMIT_GLOBAL`）。「1日」は日本時間の0時区切り。回数は `essay_answers` の件数を DB で数える（サーバーレスでインスタンスがまたがるため）。回数の確認と保存は1つの `INSERT ... SELECT ... WHERE` で行い、同時リクエストでも上限を超えない。採点に失敗した解答も回数に含める（費用の暴走を防ぐため）
 - **プロンプト**：`backend/internal/scoring/prompts/v1.md`。変えたら `PromptVersion` を上げ、`scorings.prompt_version` に残る。解答は `<answer>` タグの中のデータとして扱わせる
@@ -698,5 +699,6 @@ claude/issue-12-… または feature/12-xxx ──PR──▶ main ──自動
 | 2026-12-21 | ヘッダー右上にログインのユーザーアイコンを置く（ハンバーガーボタンの左）。未提供の間は押すとリリース予定を吹き出しで出す |
 | 2026-12-21 | トップで科目・事例を押したら、画面を移さずボトムシートで年度を選ぶ（#109、オーナー決定の案B）。選び直すのにトップへ戻る必要をなくすため。問題の画面の戻るボタンはトップへ |
 | 2026-12-21 | オーナーの判断で、本番の Basic 認証を解除する。ID・パスワードの変数を外すとビルド（本番 API からの取得）が 401 で失敗したため、`BASIC_AUTH_DISABLED=true` で実行時の認証だけを止める方法にした |
+| 2026-12-21 | オーナー指示で、AI 採点をログイン・学習履歴と同じ 1/5 リリース予定にし、それまで画面・API の両方から使えないようにする（#123）。OpenAI の費用がかからないようにするため。`SCORING_DISABLED=true` と `SCORING_RELEASE` の2か所を戻せば元に戻る |
 | 2026-12-21 | 2次の解答の下書きは、事例を開き直しても `localStorage` に残す（#119、オーナー決定）。#118 の開き直しの初期化は、タブ・設問・採点結果についてそのまま残す |
 | 2026-12-08 | 過去問データの利用条件の確認が済むまで、本番のアプリ全体（画面と `/api/*`）に Basic 認証をかける（`/api/health` は除外）。ログイン機能（F-11）とは別の一時的な制限 |
