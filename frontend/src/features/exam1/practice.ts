@@ -49,7 +49,73 @@ export function selectChoice(
   }
   const answers = state.answers.slice();
   answers[state.index] = choice;
-  return { ...state, answers };
+  // スキップから戻って解いた問題は、スキップの扱いから外す
+  const skipped = state.skipped.slice();
+  skipped[state.index] = false;
+  return { ...state, answers, skipped };
+}
+
+/** 前の問題へ戻れるか（1問目では戻れない。終了後は戻れない） */
+export function canGoBack(state: PracticeState): boolean {
+  return !isFinished(state) && state.index > 0;
+}
+
+/** 前の問題へ戻る。解答済みなら解答・正誤を保ったまま、スキップ済みなら未解答のまま表示する。 */
+export function previousQuestion(state: PracticeState): PracticeState {
+  if (!canGoBack(state)) return state;
+  return { ...state, index: state.index - 1 };
+}
+
+export type SwipeDirection = "left" | "right";
+
+/** スワイプとして扱う横の移動量（px） */
+export const SWIPE_THRESHOLD = 80;
+
+/** 縦の動きより横の動きが大きいか（縦スクロール中はスワイプにしない） */
+export function isHorizontalDrag(dx: number, dy: number): boolean {
+  return Math.abs(dx) > Math.abs(dy);
+}
+
+/** 離したときの移動量からスワイプの方向を判定する。しきい値未満・縦優勢は null。 */
+export function swipeDirection(
+  dx: number,
+  dy: number,
+  threshold: number = SWIPE_THRESHOLD,
+): SwipeDirection | null {
+  if (!isHorizontalDrag(dx, dy) || Math.abs(dx) < threshold) return null;
+  return dx < 0 ? "left" : "right";
+}
+
+/**
+ * スワイプの方向に対応する操作。左はスキップ（解答済みなら次へ）、右は戻る。
+ * 実行できない場合（1問目で右など）は "none"。
+ */
+export function swipeAction(
+  state: PracticeState,
+  direction: SwipeDirection,
+): "back" | "skip" | "next" | "none" {
+  if (isFinished(state)) return "none";
+  if (direction === "right") return canGoBack(state) ? "back" : "none";
+  return currentAnswer(state) !== null ? "next" : "skip";
+}
+
+/** 指に合わせてカードを動かす量（px）。しきい値を超えても大きく動かさない。 */
+export function dragOffset(dx: number, maxOffset = 48): number {
+  const scaled = dx * 0.5;
+  return Math.max(-maxOffset, Math.min(maxOffset, scaled));
+}
+
+/** 実行できない方向は少しだけ動いて戻る */
+export function limitedOffset(dx: number, canExecute: boolean): number {
+  return canExecute ? dragOffset(dx) : dragOffset(dx, 12);
+}
+
+/** しきい値に近づいたか（端に文字を出す目安） */
+export function isNearThreshold(
+  dx: number,
+  threshold: number = SWIPE_THRESHOLD,
+): boolean {
+  return Math.abs(dx) >= threshold * 0.5;
 }
 
 /** 次の問題へ進む。未解答・終了後は無視する。 */
