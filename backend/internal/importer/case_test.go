@@ -65,6 +65,37 @@ func TestParseCase(t *testing.T) {
 	}
 }
 
+// 2022年度以前の PDF は組版フッター（.indd）が無く、ページは改ページ（\f）で区切られる
+func TestParseCasePageBreak(t *testing.T) {
+	text := strings.NewReplacer(
+		"XXXXX.indd   1                                         2026/10/13   13:21:51\n", "\f",
+		"XXXXX.indd   2                                         2026/10/13   13:21:52\n", "\f",
+		"XXXXX.indd   3                                         2026/10/13   13:21:52\n", "\f",
+	).Replace(sampleCase)
+	if strings.Contains(text, ".indd") {
+		t.Fatal("テストデータにフッターが残っている")
+	}
+	got, err := ParseCase(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := ParseCase(sampleCase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Body != want.Body {
+		t.Errorf("Body = %q, want %q", got.Body, want.Body)
+	}
+	if len(got.Questions) != len(want.Questions) {
+		t.Fatalf("設問の数 = %d, want %d", len(got.Questions), len(want.Questions))
+	}
+	for i := range got.Questions {
+		if got.Questions[i] != want.Questions[i] {
+			t.Errorf("設問 %d = %+v, want %+v", i, got.Questions[i], want.Questions[i])
+		}
+	}
+}
+
 func TestParseCaseSubPointsSplit(t *testing.T) {
 	text := strings.Replace(sampleCase, "（設問２）（配点 10 点）", "（設問２）", 1)
 	c, err := ParseCase(text)
