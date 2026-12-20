@@ -6,6 +6,8 @@ import {
   menuButtonLabel,
   toggleMenu,
   MENU_ITEMS,
+  LOGIN_ITEM,
+  comingSoonNotice,
   isAvailable,
 } from "./nav";
 
@@ -47,5 +49,17 @@ describe("メニューの項目", () => {
   });
   it("release がなければ押せる", () => {
     expect(isAvailable({ label: "x", href: "/x" })).toBe(true);
+  });
+});
+
+describe("ヘッダーのログイン", () => {
+  it("ログインの項目を使う", () => {
+    expect(LOGIN_ITEM.label).toBe("ログイン");
+  });
+  it("未提供なら案内を出す", () => {
+    expect(comingSoonNotice(LOGIN_ITEM)).toBe("ログインは 1/5 リリース予定です");
+  });
+  it("提供中なら案内はない", () => {
+    expect(comingSoonNotice({ label: "ログイン", href: "/login" })).toBeNull();
   });
 });
