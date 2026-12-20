@@ -1,0 +1,65 @@
+# 1次の取り込みで照合 NG になった問題の調査用（#115、手動実行）
+# 問題 PDF・正解 PDF の pdftotext 出力を、数字・問題番号・選択肢の記号などだけ残して伏せ字にして出す（tools/import/mask_layout.py）。
+# 問題文・選択肢・正解表の本文はログに出さない。DB には書かない。
+name: Diagnose import (masked layout)
+
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        description: 年度（西暦）
+        required: true
+      subject:
+        description: 科目（A〜G の1文字）
+        required: true
+      questions:
+        description: 問題番号（カンマ区切り。例 8,10,12）
+        required: true
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    env:
+      BASE: https://www.jf-cmca.jp
+      YEAR: ${{ inputs.year }}
+      SUBJECT: ${{ inputs.subject }}
+      QUESTIONS: ${{ inputs.questions }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: poppler を入れる
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: 入力を確認する
+        run: |
+          [[ "$YEAR" =~ ^20[0-9]{2}$ ]] || { echo "::error::年度は西暦4桁で指定する"; exit 1; }
+          [[ "$SUBJECT" =~ ^[A-G]$ ]] || { echo "::error::科目は A〜G の1文字で指定する"; exit 1; }
+          [[ "$QUESTIONS" =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "::error::問題番号はカンマ区切りの数字で指定する"; exit 1; }
+      - name: PDF をダウンロードする
+        run: |
+          mkdir -p out
+          curl -fsSL -o out/mondai.html "$BASE/contents/010_c_/shikenmondai.html"
+          grep -oE "attach/test/shikenmondai/1ji${YEAR}/[A-Za-z0-9_-]+\.pdf" out/mondai.html | grep -vi seigohyou | sort -u > out/questions.txt
+          if [ "$YEAR" -ge 2019 ]; then era=$(printf 'r%02d' $((YEAR - 2018))); else era=$(printf 'h%02d' $((YEAR - 1988))); fi
+          ERA=$(echo "$era" | tr a-z A-Z)
+          page="$BASE/contents/010_c_/010_c_${era}_shiken/${ERA}_1ji_shiken_kaitou.html"
+          yearpage="$BASE/contents/010_c_/010_${era}_shiken.html"
+          if curl -fsSL -o out/yearpage.html "$yearpage"; then
+            found=$(python3 tools/import/kaitou_page.py out/yearpage.html "$yearpage")
+            if [ -n "$found" ]; then page="$found"; fi
+          fi
+          curl -fsSL -o out/kaitou.html "$page"
+          python3 tools/import/answer_links.py out/kaitou.html "$page" > out/answers.txt
+          q=$(grep -iE "/${SUBJECT}[^/]*\.pdf$" out/questions.txt | head -1 || true)
+          a=$(awk -v k="$SUBJECT" '$1 == k { print $2 }' out/answers.txt | head -1)
+          [ -n "$q" ] && [ -n "$a" ] || { echo "::error::PDF が見つからない"; exit 1; }
+          echo "問題 PDF: $q"
+          echo "正解 PDF: $a"
+          curl -fsSL -o out/q.pdf "$BASE/$q"
+          curl -fsSL -o out/a.pdf "$BASE/$a"
+      - name: 正解 PDF（伏せ字）
+        run: |
+          pdftotext -layout out/a.pdf out/a.txt
+          python3 -I tools/import/mask_layout.py out/a.txt
+      - name: 問題 PDF の該当問題（伏せ字）
+        run: |
+          pdftotext -layout out/q.pdf out/q.txt
+          python3 -I tools/import/mask_layout.py out/q.txt "$QUESTIONS"
