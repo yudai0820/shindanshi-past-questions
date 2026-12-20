@@ -1,5 +1,6 @@
 # 1次の過去問を公式サイトの PDF から本番 DB に取り込む（手動実行）
 # ログには件数・照合結果・NG の問題番号だけを出し、問題文は出さない（取り込みツールの仕様）
+# 図表を含む問題は、問題の範囲を画像にして DB（question_figures）に保存する（--figures、#29）
 name: Import past questions
 
 on:
@@ -87,6 +88,6 @@ jobs:
             echo "===== 科目 $k（$YEAR 年度）"
             go -C backend run ./cmd/importer --subject "$k" --year "$YEAR" \
               --questions "$GITHUB_WORKSPACE/out/q$k.pdf" --answers "$GITHUB_WORKSPACE/out/a$k.pdf" \
-              --source-url "$url" $flags || status=1
+              --source-url "$url" --figures $flags || status=1
           done < out/targets.txt
           exit $status
