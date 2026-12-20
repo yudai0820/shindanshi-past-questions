@@ -33,7 +33,7 @@ func pdftoppm(ctx context.Context, pdfPath string, r importer.Region) ([]byte, e
 	out, err := exec.CommandContext(ctx, "pdftoppm", "-r", strconv.Itoa(figureDPI), "-png", "-singlefile",
 		"-f", page, "-l", page,
 		"-x", strconv.Itoa(x), "-y", strconv.Itoa(y), "-W", strconv.Itoa(w), "-H", strconv.Itoa(h),
-		pdfPath, "-").Output()
+		pdfPath).Output() // 出力ファイル名を指定しないと標準出力に書く（"-" を渡すと「-.png」というファイルになる）
 	if err != nil {
 		return nil, fmt.Errorf("pdftoppm %s p%d: %w", pdfPath, r.Page, err)
 	}
