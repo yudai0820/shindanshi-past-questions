@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  accuracyPercent,
+  skipQuestion,
+  skippedIndexes,
   answeredCount,
   choiceFromKey,
   currentAnswer,
@@ -67,8 +70,52 @@ describe("summarize", () => {
     for (const choice of [1, 0, 1]) {
       s = nextQuestion(selectChoice(s, choice, 4));
     }
-    expect(summarize(s, correct)).toEqual({ total: 3, correct: 2 });
+    expect(summarize(s, correct)).toEqual({
+      total: 3,
+      correct: 2,
+      answered: 3,
+      skipped: 0,
+    });
     expect(answeredCount(s)).toBe(3);
+  });
+
+  it("スキップは正誤・解答数に含めず、別に数える", () => {
+    let s = initialState(4);
+    s = nextQuestion(selectChoice(s, 1, 4)); // 正解
+    s = skipQuestion(s);
+    s = nextQuestion(selectChoice(s, 0, 4)); // 不正解
+    s = skipQuestion(s);
+    const sum = summarize(s, [1, 2, 1, 0]);
+    expect(sum).toEqual({ total: 4, correct: 1, answered: 2, skipped: 2 });
+    expect(skippedIndexes(s)).toEqual([1, 3]);
+    expect(accuracyPercent(sum)).toBe(50);
+  });
+});
+
+describe("skipQuestion", () => {
+  it("解答せずに次の問題へ進む", () => {
+    const s = skipQuestion(initialState(3));
+    expect(s.index).toBe(1);
+    expect(currentAnswer(s)).toBeNull();
+    expect(s.skipped).toEqual([true, false, false]);
+  });
+
+  it("最後の問題をスキップすると終了になる", () => {
+    const s = skipQuestion(skipQuestion(initialState(2)));
+    expect(isFinished(s)).toBe(true);
+    expect(skipQuestion(s)).toBe(s);
+  });
+
+  it("解答済みの問題はスキップできない", () => {
+    const s = selectChoice(initialState(2), 0, 4);
+    expect(skipQuestion(s)).toBe(s);
+  });
+});
+
+describe("accuracyPercent", () => {
+  it("全問スキップなら null", () => {
+    const s = skipQuestion(initialState(1));
+    expect(accuracyPercent(summarize(s, [0]))).toBeNull();
   });
 });
 
