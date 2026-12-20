@@ -146,7 +146,7 @@ flowchart LR
   - 同一ドメインなので CORS 設定が不要（参考リポジトリの `rewrites` と同じ効果）
   - Go のサービスには `/api/health` のように**元のパスのまま**リクエストが届く
 - **データの取得方式**
-  - 変わらないデータ（科目・年度・1次の問題・2次の事例）は、**ビルド時に全ページを静的に生成（SSG）**し、CDN から配信する。対象：トップ・`/exam1`・`/exam1/[subjectId]`・`/exam1/[subjectId]/[year]`・`/exam2`・`/exam2/cases/[caseId]`。`generateStaticParams` ですべての科目×年度・事例を返す。取得は `"use cache"` + `cacheLife("max")` で、`server.ts` の関数から行い、props で表示用コンポーネントに渡す。`connection()` と `searchParams` は使わない（選択状態は URL のパスで表す。2次のトップの事例カードは `/exam2#case-N`）。存在しない科目・年度・事例は 404
+  - 変わらないデータ（科目・年度・1次の問題・2次の事例）は、**ビルド時に全ページを静的に生成（SSG）**し、CDN から配信する。対象：トップ・`/exam1`・`/exam1/[subjectId]`・`/exam1/[subjectId]/[year]`・`/exam2`・`/exam2/[caseNumber]`・`/exam2/cases/[caseId]`。`generateStaticParams` ですべての科目×年度・事例を返す。取得は `"use cache"` + `cacheLife("max")` で、`server.ts` の関数から行い、props で表示用コンポーネントに渡す。`connection()` と `searchParams` は使わない（選択状態は URL のパスで表す。2次の事例カードは `/exam2/[caseNumber]`）。存在しない科目・年度・事例は 404
   - **データの更新は再デプロイで反映する**。データを取り込んだ後は `main` へのマージ（再デプロイ）が必要
   - **ビルド時の取得元**（`src/lib/dataSource.ts`）：Vercel のビルド（`VERCEL=1`）は公開中の本番 API（`BUILD_API_BASE_URL`、未設定なら `https://shindanshi-past-questions.vercel.app`）から取得する。Basic 認証の値は `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD`（Production の環境変数はビルド時にも読める）。取得に失敗したらビルドを失敗させる（空のページを焼き込まない）。Vercel 以外で `BUILD_API_BASE_URL` 未設定のビルド（CI など）は、リポジトリ内のダミーのデータ（`src/lib/dummyData.ts`）を使う。ローカルで実データを使うときは `BUILD_API_BASE_URL=http://localhost:8080`
   - 実行時（ビルド後に生成されていない科目・年度などの要求）にサーバーから backend へは、`vercel.json` の frontend に設定した Services の**バインディング**（`BACKEND_URL`）の URL に `/api/...` をつないで呼ぶ。ローカルは `BACKEND_URL` 未設定なら `http://localhost:8080`（docker-compose は `http://backend:8080`）
@@ -162,8 +162,9 @@ flowchart LR
 | `/exam1` | 1次の科目選択 | 科目カードの2列グリッド（科目名・試験時間の目安・収録問題数（全年度の合計）。本試験の問題数は出さない。収録がない科目は「準備中」）。押すと `/exam1/[subjectId]` へ |
 | `/exam1/[subjectId]` | 1次の年度選択 | 「‹ 科目を選び直す」と科目名、年度一覧（問題数つき）。存在しない科目は 404 |
 | `/exam1/[subjectId]/[year]` | 1次の問題演習 | 1 列（`max-w-md` で中央）。「次の問題へ」は画面下部に固定。未解答の問題には、問題の上（画面上部）に控えめな「スキップ」ボタンがある（未解答扱いで API には送らず、集計にも含めない。結果画面に「スキップ N問」と見直し用の一覧を出す） |
-| `/exam2` | 2次の事例選択 | 1 列 |
-| `/exam2/cases/[caseId]` | 2次の解答 | 1 列。与件文／設問・解答をタブで切り替える（PC でも同じ） |
+| `/exam2` | 2次の事例選択 | 事例カードの2列グリッド（トップと同じ。事例名・テーマ）。押すと `/exam2/[caseNumber]` へ |
+| `/exam2/[caseNumber]` | 2次の年度選択 | 「‹ 事例を選び直す」と事例名・テーマ、その事例の年度一覧だけ。事例番号は 1〜4（それ以外は 404） |
+| `/exam2/cases/[caseId]` | 2次の解答 | 1 列。与件文／設問・解答をタブで切り替える（PC でも同じ）。左上の「←」でその事例の年度一覧へ戻る |
 | `/me` | 学習履歴 | 1 列 |
 
 - ヘッダーは 1 行（高さ 56px）：アプリ名とハンバーガーボタン。押すと Sheet でメニュー（1次試験・2次試験・学習履歴）を開き、項目を押すと閉じる。PC も同じ
@@ -683,4 +684,5 @@ claude/issue-12-… または feature/12-xxx ──PR──▶ main ──自動
 | 2026-12-07 | 構成・ルール・要件・データ設計・API・運用に影響する変更では、同じ PR で README.md・CLAUDE.md・docs/design.md も更新する |
 | 2026-12-16 | Vercel の関数リージョンを `vercel.json` の `regions: ["hnd1"]`（東京）で指定する。未指定だと既定の米国東部（iad1）で動き、東京の Supabase と往復していた（#37） |
 | 2026-12-20 | 1次の演習に問題のスキップを追加（#98）。スキップは解答の送信 API に送らず未解答として扱い、結果画面で数を表示して解説を見直せる |
+| 2026-12-21 | 2次は1次と同じく、事例の選択（`/exam2`）と年度の選択（`/exam2/[caseNumber]`）を別の画面にする（#104）。事例を選んだ後に4事例すべての年度一覧が出ていたため |
 | 2026-12-08 | 過去問データの利用条件の確認が済むまで、本番のアプリ全体（画面と `/api/*`）に Basic 認証をかける（`/api/health` は除外）。ログイン機能（F-11）とは別の一時的な制限 |

@@ -81,8 +81,8 @@ export function Exam2Workspace({ data }: { data: CaseData }) {
         <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-4 pt-2">
           <div className="flex items-center gap-1">
             <Link
-              href="/exam2"
-              aria-label="事例の選択に戻る"
+              href={`/exam2/${data.number}`}
+              aria-label="年度の選択に戻る"
               className="flex min-h-11 min-w-11 items-center justify-center text-foreground"
             >
               <span aria-hidden="true">←</span>

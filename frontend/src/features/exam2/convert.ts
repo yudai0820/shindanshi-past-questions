@@ -71,6 +71,7 @@ export function toQuestion(q: ApiCaseQuestion): Question {
 export function toCaseData(c: ApiCaseDetail): CaseData {
   return {
     id: c.id,
+    number: c.number,
     title: caseName(c.number),
     year: yearLabel(c.year),
     paragraphs: splitParagraphs(c.body),
