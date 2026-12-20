@@ -21,3 +21,17 @@ export function closeMenu(): MenuState {
 export function menuButtonLabel(state: MenuState): string {
   return state.open ? "メニューを閉じる" : "メニューを開く";
 }
+
+/** メニューの項目。release があれば未提供（押せない）として、その予定を表示する */
+export type MenuItem = { label: string; href: string; release?: string };
+
+// メニューにはアカウント関連だけを出す（試験の選択はトップのタブから）。どちらも 1/5 リリース予定（#48・#87）
+export const MENU_ITEMS: readonly MenuItem[] = [
+  { label: "ログイン", href: "/login", release: "1/5 リリース予定" },
+  { label: "学習履歴", href: "/me", release: "1/5 リリース予定" },
+];
+
+/** 押せる（提供中の）項目か */
+export function isAvailable(item: MenuItem): boolean {
+  return item.release === undefined;
+}

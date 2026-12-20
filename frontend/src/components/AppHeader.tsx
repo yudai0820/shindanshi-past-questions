@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { MenuIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -15,18 +16,14 @@ import {
 import { cn } from "@/lib/utils";
 import {
   MENU_CLOSED,
+  MENU_ITEMS,
   closeMenu,
+  isAvailable,
   isCurrent,
   menuButtonLabel,
   toggleMenu,
   type MenuState,
 } from "@/lib/nav";
-
-const NAV_ITEMS = [
-  { href: "/exam1", label: "1次試験" },
-  { href: "/exam2", label: "2次試験" },
-  { href: "/me", label: "学習履歴" },
-];
 
 export function AppHeader() {
   const pathname = usePathname();
@@ -61,11 +58,24 @@ export function AppHeader() {
             <SheetHeader>
               <SheetTitle>メニュー</SheetTitle>
               <SheetDescription className="sr-only">
-                移動先の画面を選んでください
+                ログインと学習履歴は 1/5 にリリース予定です
               </SheetDescription>
             </SheetHeader>
             <nav aria-label="メニュー" className="flex flex-col px-4">
-              {NAV_ITEMS.map((item) => {
+              {MENU_ITEMS.map((item) => {
+                // 未提供の項目は押せない状態で表示し、リリース予定を添える
+                if (!isAvailable(item)) {
+                  return (
+                    <span
+                      key={item.href}
+                      aria-disabled="true"
+                      className="flex min-h-11 items-center justify-between gap-2 border-b border-border text-base text-muted-foreground"
+                    >
+                      {item.label}
+                      <Badge variant="secondary">{item.release}</Badge>
+                    </span>
+                  );
+                }
                 const current = isCurrent(pathname, item.href);
                 return (
                   <Link
