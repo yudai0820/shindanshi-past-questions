@@ -1,12 +1,39 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type ReactNode, type TouchEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type TouchEvent,
+} from "react";
 import { cn } from "@/lib/utils";
+import { hashForTab, tabFromHash } from "./yearSheet";
 import { EXAM_TABS, EXAM_TAB_LABELS, tabAfterSwipe, tabFromKey, type ExamTab } from "./examTabs";
 
 // トップの1次／2次の切り替え。中身はサーバーで生成した要素を props で受け取る（静的生成を崩さない）
 export function ExamTabs({ exam1, exam2 }: { exam1: ReactNode; exam2: ReactNode }) {
-  const [tab, setTab] = useState<ExamTab>("exam1");
+  const [tab, setTabState] = useState<ExamTab>("exam1");
+
+  // タブは URL のハッシュ（#exam2）にも持つ。問題の画面から戻ったとき元のタブを開く（静的生成のまま、searchParams は使わない）
+  const setTab = useCallback((next: ExamTab | ((cur: ExamTab) => ExamTab)) => {
+    setTabState((cur) => {
+      const value = typeof next === "function" ? next(cur) : next;
+      if (value !== cur) {
+        window.history.replaceState(null, "", window.location.pathname + hashForTab(value));
+      }
+      return value;
+    });
+  }, []);
+
+  useEffect(() => {
+    const sync = () => setTabState(tabFromHash(window.location.hash));
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   const start = useRef<{ x: number; y: number } | null>(null);
   const tabRefs = useRef<Record<ExamTab, HTMLButtonElement | null>>({ exam1: null, exam2: null });
   const panels: Record<ExamTab, ReactNode> = { exam1, exam2 };

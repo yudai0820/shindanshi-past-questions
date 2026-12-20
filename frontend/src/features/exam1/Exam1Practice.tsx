@@ -60,8 +60,8 @@ function CrossIcon({ className }: { className?: string }) {
 
 export function Exam1Practice({
   session,
-  backHref = "/exam1",
-  backLabel = "科目・年度の選択へ戻る",
+  backHref = "/",
+  backLabel = "トップへ戻る",
 }: {
   session: Exam1Session;
   /** 戻り先（解き直しでは学習履歴） */
