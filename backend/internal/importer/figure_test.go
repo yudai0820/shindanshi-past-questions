@@ -65,7 +65,10 @@ func TestFillFigureChoices(t *testing.T) {
 	}
 	regs := FigureRegions(pages)
 	qs := []Question{{Number: 1, Body: "本文"}, {Number: 2, Choices: []Choice{{Label: "ア", Body: "a"}, {Label: "イ", Body: "b"}, {Label: "ウ", Body: "c"}, {Label: "エ", Body: "d"}}}}
-	got := FillFigureChoices(qs, pages, regs)
+	got, filled := FillFigureChoices(qs, pages, regs)
+	if !filled[QuestionKey{1, 0}] || filled[QuestionKey{2, 0}] {
+		t.Errorf("補った問題の集合 = %v", filled)
+	}
 	if len(got[0].Choices) != 4 || got[0].Choices[3].Label != "エ" || got[0].Choices[0].Body != "" {
 		t.Errorf("補った選択肢 = %+v", got[0].Choices)
 	}

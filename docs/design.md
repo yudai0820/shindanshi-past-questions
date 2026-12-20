@@ -306,7 +306,7 @@ flowchart LR
   - 画像にする問題：図表を含む可能性がある問題（`has_figure`）と、選択肢が図の問題
   - 選択肢が図（グラフ）の問題：選択肢を4〜5個読み取れなかったとき、範囲の中の単独の「ア」「イ」…を数えて、本文が空の選択肢（記号だけ）を補う。範囲が分かる問題だけ、選択肢の本文が空でも取り込む。この問題の `has_figure` は true にする。選択肢の中身は画像で見せる
   - 保存：`pdftoppm -r 150 -png -f <page> -l <page> -x -y -W -H` で範囲を PNG にし、DB の `question_figures`（`question_id`・`seq`・`png`・`width`・`height`）に保存する。再取り込みでは対象の問題の画像を入れ替える。リポジトリや公開ストレージには置かない（利用条件を確認中のため #36）
-  - 配信：`GET /api/exam1/questions/{id}/figures/{seq}`（Basic 認証の配下、`Cache-Control: public, max-age=86400`）。問題の取得結果の `figure_count` が枚数
+  - 配信：`GET /api/exam1/questions/{id}/figures/{seq}`（Basic 認証の配下、`Cache-Control: private, max-age=86400`。seq は 32767 以下、範囲外は 404）。問題の取得結果の `figure_count` が枚数
   - 出力は件数（画像にする問題の数・画像の枚数）と、範囲が見つからない問題の番号だけ。問題文・画像は出さない
 - 解説は公式にないため、AI（OpenAI API、既定 `gpt-5.4-mini`。2次の採点と同じ提供元）で作成する（#45）。ツール：`backend/cmd/explainer`（AI の呼び出しは `internal/explain` の `Explainer` インターフェース、保存は `internal/store`）
   - 解説が未作成（`explanation IS NULL`）の問題だけを対象にするため再実行できる。実行前に件数とトークン・費用の見積もりを表示し、`--dry-run` で見積もりだけ出せる。API の呼び出しが3回続けて失敗したら打ち切る

@@ -61,8 +61,17 @@ func TestGetFigure(t *testing.T) {
 	if ct := rec.Header().Get("Content-Type"); ct != "image/png" {
 		t.Errorf("content-type = %q", ct)
 	}
-	if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "max-age") {
+	if cc := rec.Header().Get("Cache-Control"); cc != "private, max-age=86400" {
 		t.Errorf("cache-control = %q", cc)
+	}
+	// SMALLINT の範囲外は DB に問い合わせず 404（上限ちょうどは store まで通る）
+	for _, seq := range []string{"32768", "40000", "1048576"} {
+		if rec := get(t, fakeStore{figure: []byte("x")}, "/api/exam1/questions/"+id+"/figures/"+seq); rec.Code != http.StatusNotFound {
+			t.Errorf("seq=%s: status = %d", seq, rec.Code)
+		}
+	}
+	if rec := get(t, fakeStore{figure: []byte("x")}, "/api/exam1/questions/"+id+"/figures/32767"); rec.Code != http.StatusOK {
+		t.Errorf("seq=32767: status = %d", rec.Code)
 	}
 	for _, path := range []string{
 		"/api/exam1/questions/not-a-uuid/figures/1",

@@ -17,7 +17,7 @@ type ImportFigure struct {
 }
 
 // ReplaceFigures は1科目・1年度分の図表の画像を置き換える。
-// 対象の問題の画像を消してから入れ直す（再取り込みで枚数が減っても古い画像が残らない）。
+// その年度・科目の画像を全部消してから入れ直す（再取り込みで枚数が減る・範囲が見つからなくなっても古い画像が残らない）。
 // 問題が DB に無いものは件数だけ数えて飛ばさず、エラーにする。
 func (s *Store) ReplaceFigures(ctx context.Context, subjectID, year int, figs []ImportFigure) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -26,6 +26,12 @@ func (s *Store) ReplaceFigures(ctx context.Context, subjectID, year int, figs []
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	// 範囲が見つからなくなった問題の古い画像も残さないよう、年度・科目全体を先に消す
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM question_figures WHERE question_id IN (SELECT id FROM questions WHERE subject_id = $1 AND year = $2)`,
+		subjectID, year); err != nil {
+		return fmt.Errorf("store: delete figures: %w", err)
+	}
 	for _, f := range figs {
 		var id string
 		err := tx.QueryRowContext(ctx,
@@ -33,9 +39,6 @@ func (s *Store) ReplaceFigures(ctx context.Context, subjectID, year int, figs []
 			subjectID, year, f.Number, f.SubNumber).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("store: find question %d-%d: %w", f.Number, f.SubNumber, err)
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM question_figures WHERE question_id = $1`, id); err != nil {
-			return fmt.Errorf("store: delete figures %d-%d: %w", f.Number, f.SubNumber, err)
 		}
 		for i, png := range f.PNG {
 			if _, err := tx.ExecContext(ctx,

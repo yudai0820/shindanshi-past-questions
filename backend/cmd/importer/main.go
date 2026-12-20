@@ -122,9 +122,10 @@ func run(ctx context.Context, args []string, d deps) error {
 			return fmt.Errorf("問題 PDF のレイアウトの読み取り: %w", err)
 		}
 		regions = importer.FigureRegions(pages)
-		qs = importer.FillFigureChoices(qs, pages, regions)
-		// 選択肢が図の問題は、範囲が分かるときだけ本文の空を許す
-		figureOK = func(number, sub int) bool { return len(regions[importer.QuestionKey{Number: number, Sub: sub}]) > 0 }
+		var filled map[importer.QuestionKey]bool
+		qs, filled = importer.FillFigureChoices(qs, pages, regions)
+		// 本文の空を許すのは、記号を補った問題（選択肢が図の問題）だけ。通常の問題の選択肢のパース失敗は NG のまま
+		figureOK = func(number, sub int) bool { return filled[importer.QuestionKey{Number: number, Sub: sub}] }
 	}
 
 	res := importer.ValidateWithFigures(qs, importer.ParseAnswers(atext), figureOK)

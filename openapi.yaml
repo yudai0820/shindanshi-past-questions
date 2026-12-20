@@ -173,7 +173,7 @@ paths:
       summary: 問題の図表の画像（PNG）を返す
       description: |
         問題の PDF から切り出した画像。問題の取得結果の figure_count が 1 以上のとき、seq は 1〜figure_count。
-        長めにキャッシュしてよい（Cache-Control: public, max-age=86400）。
+        長めにキャッシュしてよい（Cache-Control: private, max-age=86400。共有キャッシュには載せない）。
       tags: [exam1]
       parameters:
         - name: questionId

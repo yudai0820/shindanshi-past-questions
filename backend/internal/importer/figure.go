@@ -220,9 +220,11 @@ func spanRegions(pages []Page, start event, end *event) []Region {
 
 // FillFigureChoices は、選択肢を4〜5個読み取れなかった問題に、範囲の中の記号の数から、本文が空の選択肢を補う。
 // 補った問題の選択肢は画像（問題の範囲）で見せる。元の問題は変更しない。
-func FillFigureChoices(qs []Question, pages []Page, regions map[QuestionKey][]Region) []Question {
+// 2つ目の戻り値は、選択肢を補った問題（選択肢が図の問題）の集合。
+func FillFigureChoices(qs []Question, pages []Page, regions map[QuestionKey][]Region) ([]Question, map[QuestionKey]bool) {
 	out := make([]Question, len(qs))
 	copy(out, qs)
+	filled := map[QuestionKey]bool{}
 	for i, q := range out {
 		if n := len(q.Choices); n >= 4 && n <= 5 {
 			continue
@@ -236,8 +238,9 @@ func FillFigureChoices(qs []Question, pages []Page, regions map[QuestionKey][]Re
 			chs[j] = Choice{Label: string([]rune(markers)[j])}
 		}
 		out[i].Choices = chs
+		filled[QuestionKey{q.Number, q.SubNumber}] = true
 	}
-	return out
+	return out, filled
 }
 
 // RegionMarkers は、範囲の中にある単独の「ア」「イ」…を ア から順に数える。
