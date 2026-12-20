@@ -21,35 +21,13 @@ const EXAM_MINUTES: Record<string, number> = {
   "中小企業経営・政策": 90,
 };
 
-/** 最新年度の問題数。年度がない・問題数が 0 以下・取得失敗なら null。 */
-export function latestQuestionCount(
-  years: YearSummary[] | null | undefined,
-): number | null {
-  if (!years || years.length === 0) return null;
-  const latest = years.reduce((a, b) => (b.year > a.year ? b : a));
-  return latest.questionCount > 0 ? latest.questionCount : null;
-}
-
-/**
- * 科目カードの補足（例：「41問・90分」）。問題数は最新年度の収録数。
- * 取得できなければ試験時間だけ。試験時間が不明な科目は問題数だけ。両方不明なら null。
- */
-export function examFormatLabel(
-  subjectName: string,
-  years?: YearSummary[] | null,
-): string | null {
-  const count = latestQuestionCount(years);
+/** 科目カードの補足（例：「90分」）。試験時間が不明な科目は null。 */
+export function examFormatLabel(subjectName: string): string | null {
   const minutes = EXAM_MINUTES[subjectName];
-  const parts: string[] = [];
-  if (count !== null) parts.push(`${count}問`);
-  if (minutes !== undefined) parts.push(`${minutes}分`);
-  return parts.length > 0 ? parts.join("・") : null;
+  return minutes === undefined ? null : `${minutes}分`;
 }
 
-/** 収録している問題数（全年度の合計）。取得に失敗した科目は null。 */
-export function totalQuestions(
-  years: YearSummary[] | null | undefined,
-): number | null {
-  if (!years) return null;
-  return years.reduce((sum, y) => sum + y.questionCount, 0);
+/** 科目に収録された問題がまだない（取得失敗・年度なし）か。カードに「準備中」を出す判定。 */
+export function isPreparing(years: YearSummary[] | null | undefined): boolean {
+  return !years || years.length === 0;
 }
