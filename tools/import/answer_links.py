@@ -5,6 +5,7 @@
 
 ファイル名は年度によって形式が違う（例: 2025a.pdf、d_v2_20250902.pdf）ため、
 リンクの直前にある科目名から科目を判定する。正解の訂正のお知らせ・試験案内の PDF は除く。
+訂正後の正解 PDF（例: 2021g_teisei.pdf）は取り込みの対象とし、同じ科目に訂正前の PDF もあれば訂正後を優先する。
 """
 
 import html
@@ -22,7 +23,10 @@ SUBJECTS = [
     ("経営情報", "F"),
     ("中小企業経営", "G"),
 ]
-EXCLUDE = re.compile(r"teisei|annai|seigo", re.I)
+# 訂正のお知らせ（seikai_teisei.pdf など）・試験案内・正誤表はファイル名で除く。
+# 「2021g_teisei.pdf」のような訂正後の正解 PDF は除かない
+EXCLUDE = re.compile(r"annai|seigo|^(seikai_)?teisei", re.I)
+CORRECTED = re.compile(r"teisei", re.I)
 
 
 def main(path: str, page_url: str) -> None:
@@ -39,7 +43,8 @@ def main(path: str, page_url: str) -> None:
     found: dict[str, str] = {}
     for m in re.finditer(r"""href\s*=\s*["']([^"']+\.pdf)["']""", raw, re.I):
         href = m.group(1)
-        if EXCLUDE.search(href):
+        basename = href.rsplit("/", 1)[-1]
+        if EXCLUDE.search(basename):
             continue
         # リンクの直前（とリンク文字列）の本文から、いちばん近くに出てくる科目名を探す
         end = raw.find("</a>", m.end())
@@ -53,9 +58,11 @@ def main(path: str, page_url: str) -> None:
         if best is None:
             continue
         key = best[1]
-        if key not in found:  # 同じ科目で複数あれば最初のもの
-            # 絶対 URL・ルートからのパス・相対パス（../）を、ページの URL を基準にサイトのルートからのパスにそろえる
-            found[key] = urlparse(urljoin(page_url, href)).path.lstrip("/")
+        # 絶対 URL・ルートからのパス・相対パス（../）を、ページの URL を基準にサイトのルートからのパスにそろえる
+        path = urlparse(urljoin(page_url, href)).path.lstrip("/")
+        # 同じ科目で複数あれば最初のもの。ただし訂正後の PDF があればそちらを優先する
+        if key not in found or (CORRECTED.search(basename) and not CORRECTED.search(found[key])):
+            found[key] = path
     pdfs = len(re.findall(r"\.pdf", raw, re.I))
     print(f"PDF へのリンク {pdfs} 件 / 科目を判定できた {len(found)} 件", file=sys.stderr)
     for key in sorted(found):
