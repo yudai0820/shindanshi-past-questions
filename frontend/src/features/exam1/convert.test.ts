@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { questionTitle, toQuestion, yearLabel } from "./convert";
+import { figureUrls, questionTitle, toQuestion, yearLabel } from "./convert";
+
+describe("figureUrls", () => {
+  it("枚数ぶんの画像の URL を順に返す", () => {
+    expect(figureUrls("abc", 2)).toEqual([
+      "/api/exam1/questions/abc/figures/1",
+      "/api/exam1/questions/abc/figures/2",
+    ]);
+  });
+  it("0 枚・負の値は空", () => {
+    expect(figureUrls("abc", 0)).toEqual([]);
+    expect(figureUrls("abc", -1)).toEqual([]);
+  });
+});
 
 const base = {
   id: "q1",

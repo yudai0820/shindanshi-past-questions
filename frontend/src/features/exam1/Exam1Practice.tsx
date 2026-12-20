@@ -237,7 +237,26 @@ export function Exam1Practice({
             <p className="text-base leading-relaxed whitespace-pre-wrap">
               {question.body}
             </p>
-            {question.hasFigure && (
+            {question.figureUrls.map((url, i) => (
+              <a
+                key={url}
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`図表${i + 1}を拡大して開く`}
+                className="block overflow-hidden rounded-lg border border-border bg-background"
+              >
+                {/* 問題の PDF から切り出した画像。タップで拡大（別タブで原寸）する */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={url}
+                  alt={`図表${i + 1}`}
+                  loading="lazy"
+                  className="h-auto w-full"
+                />
+              </a>
+            ))}
+            {question.hasFigure && question.figureUrls.length === 0 && (
               <p className="text-xs text-muted-foreground">
                 図表は準備中です
               </p>
@@ -295,7 +314,9 @@ export function Exam1Practice({
                           {tag}
                         </span>
                       )}
-                      <span className="whitespace-pre-wrap">{choice.body}</span>
+                      {choice.body && (
+                        <span className="whitespace-pre-wrap">{choice.body}</span>
+                      )}
                     </span>
                   </button>
                 </li>

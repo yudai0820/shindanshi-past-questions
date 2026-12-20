@@ -13,6 +13,7 @@ export type ApiQuestion = {
   choices: { label: string; body: string }[];
   answer_label: string;
   has_figure: boolean;
+  figure_count?: number;
   explanation?: string | null;
 };
 
@@ -41,6 +42,13 @@ export function toYearSummary(y: ApiYear): YearSummary {
   };
 }
 
+/** 問題の図表の画像の URL（同一オリジンの API）。枚数が 0 以下なら空。 */
+export function figureUrls(questionId: string, count: number): string[] {
+  return Array.from({ length: Math.max(0, count) }, (_, i) =>
+    `/api/exam1/questions/${encodeURIComponent(questionId)}/figures/${i + 1}`,
+  );
+}
+
 /** 正解の記号が選択肢に無いデータは壊れているとみなし、エラーにする。 */
 export function toQuestion(q: ApiQuestion): Question {
   const correctIndex = q.choices.findIndex((c) => c.label === q.answer_label);
@@ -57,6 +65,7 @@ export function toQuestion(q: ApiQuestion): Question {
     choices: q.choices,
     correctIndex,
     hasFigure: q.has_figure,
+    figureUrls: figureUrls(q.id, q.figure_count ?? 0),
     explanation: q.explanation ? q.explanation : null,
   };
 }

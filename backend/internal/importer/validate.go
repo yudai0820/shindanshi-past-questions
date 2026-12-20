@@ -12,6 +12,16 @@ type Valid struct {
 	Points      int
 }
 
+// EmptyChoices は選択肢の本文が空（選択肢が図・グラフ）の選択肢を含むかを返す。
+func (q Question) EmptyChoices() bool {
+	for _, c := range q.Choices {
+		if strings.TrimSpace(c.Body) == "" {
+			return true
+		}
+	}
+	return false
+}
+
 // Issue は検証に通らなかった問題とその理由。本文は含めない。
 type Issue struct {
 	Number    int
@@ -34,6 +44,12 @@ type key struct{ number, sub int }
 
 // Validate は問題と正解表を照合し、取り込める問題だけを返す。
 func Validate(qs []Question, answers []Answer) Result {
+	return ValidateWithFigures(qs, answers, nil)
+}
+
+// ValidateWithFigures は Validate に加え、figureChoices が true を返す問題は、
+// 選択肢の本文が空でもよいとする（選択肢が図・グラフで、問題の画像に含まれる）。
+func ValidateWithFigures(qs []Question, answers []Answer, figureChoices func(number, sub int) bool) Result {
 	res := Result{QuestionRows: len(qs), AnswerRows: len(answers)}
 	amap := make(map[key]Answer, len(answers))
 	for _, a := range answers {
@@ -61,7 +77,7 @@ func Validate(qs []Question, answers []Answer) Result {
 			}
 		}
 		for _, c := range q.Choices {
-			if strings.TrimSpace(c.Body) == "" {
+			if strings.TrimSpace(c.Body) == "" && (figureChoices == nil || !figureChoices(q.Number, q.SubNumber)) {
 				reasons = append(reasons, "選択肢の本文が空")
 				break
 			}

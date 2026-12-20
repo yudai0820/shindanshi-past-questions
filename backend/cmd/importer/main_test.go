@@ -3,13 +3,18 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"image"
+	"image/png"
 	"strings"
 	"testing"
 
+	"github.com/yudai0820/shindanshi-past-questions/backend/internal/importer"
 	"github.com/yudai0820/shindanshi-past-questions/backend/internal/store"
 )
 
 type fakeStore struct {
+	figs      []store.ImportFigure
 	called    int
 	subjectID int
 	year      int
@@ -74,6 +79,107 @@ func TestRunImports(t *testing.T) {
 	// 本文はレポートに出さない
 	if strings.Contains(rep, "架空の本文") || strings.Contains(rep, "甲") {
 		t.Errorf("レポートに本文が出ている: %s", rep)
+	}
+}
+
+func (f *fakeStore) ReplaceFigures(_ context.Context, _, _ int, figs []store.ImportFigure) error {
+	f.figs = figs
+	return nil
+}
+
+const figQ = `
+第１問
+下の図を見て答えよ。
+ア  甲
+イ  乙
+ウ  丙
+エ  丁
+第２問
+グラフを選べ。
+ア
+イ
+ウ
+エ
+`
+
+const figA = `
+問題   設問   正解   配点
+第１問  -      イ     2
+第２問  -      ウ     3
+`
+
+func layoutLine(text string, y float64) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, `<line xMin="50" yMin="%.1f" xMax="300" yMax="%.1f">`, y, y+10)
+	for i, w := range strings.Fields(text) {
+		fmt.Fprintf(&b, `<word xMin="%d" yMin="%.1f" xMax="%d" yMax="%.1f">%s</word>`, 50+i*40, y, 80+i*40, y+10, w)
+	}
+	b.WriteString("</line>")
+	return b.String()
+}
+
+func figLayout() string {
+	return `<doc><page width="600" height="800"><flow><block>` +
+		layoutLine("第１問", 100) + layoutLine("下の図を見て答えよ。", 120) + layoutLine("ア 甲", 300) +
+		layoutLine("第２問", 400) + layoutLine("グラフを選べ。", 420) + layoutLine("ア イ", 450) + layoutLine("ウ エ", 600) +
+		`</block></flow></page></doc>`
+}
+
+func testPNG(t *testing.T) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4, 3))); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func TestRunFigures(t *testing.T) {
+	fs, out := &fakeStore{}, &bytes.Buffer{}
+	d := newDeps(fs, out)
+	d.extract = func(_ context.Context, path string) (string, error) {
+		if path == "q.pdf" {
+			return figQ, nil
+		}
+		return figA, nil
+	}
+	d.layout = func(context.Context, string) (string, error) { return figLayout(), nil }
+	img := testPNG(t)
+	rendered := 0
+	d.render = func(context.Context, string, importer.Region) ([]byte, error) { rendered++; return img, nil }
+
+	// --figures なしでは、選択肢が空の第2問は NG のまま
+	if err := run(context.Background(), baseArgs, d); err != nil {
+		t.Fatal(err)
+	}
+	if len(fs.qs) != 1 || fs.figs != nil || rendered != 0 {
+		t.Fatalf("--figures なしで画像を扱っている: %+v", fs)
+	}
+
+	out.Reset()
+	if err := run(context.Background(), append([]string{"--figures"}, baseArgs...), d); err != nil {
+		t.Fatal(err)
+	}
+	if len(fs.qs) != 2 || !fs.qs[0].HasFigure || !fs.qs[1].HasFigure {
+		t.Fatalf("qs = %+v", fs.qs)
+	}
+	if len(fs.qs[1].Choices) != 4 || fs.qs[1].Choices[0].Body != "" || !fs.qs[1].Choices[2].IsCorrect {
+		t.Errorf("図の選択肢 = %+v", fs.qs[1].Choices)
+	}
+	if len(fs.figs) != 2 || len(fs.figs[0].PNG) != 1 || fs.figs[0].Widths[0] != 4 || fs.figs[0].Heights[0] != 3 {
+		t.Errorf("figs = %+v", fs.figs)
+	}
+	if strings.Contains(out.String(), "図を見て") || strings.Contains(out.String(), "グラフを選べ") {
+		t.Errorf("レポートに本文が出ている: %s", out)
+	}
+
+	// --dry-run では画像を作らない
+	rendered, fs.figs = 0, nil
+	if err := run(context.Background(), append([]string{"--figures", "--dry-run"}, baseArgs...), d); err != nil {
+		t.Fatal(err)
+	}
+	if rendered != 0 || fs.figs != nil {
+		t.Errorf("--dry-run で画像を作っている")
 	}
 }
 
