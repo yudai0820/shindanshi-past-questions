@@ -33,7 +33,8 @@ type Case struct {
 // ParseCase は2次の問題 PDF のテキスト（pdftotext -layout の出力）から与件文と設問を取り出す。
 func ParseCase(text string) (Case, error) {
 	raw := strings.Split(text, "\n")
-	// 1ページ目（注意事項）を飛ばす：最初の組版フッターの次の行から
+	// 1ページ目（注意事項）を飛ばす：最初の組版フッターの次の行から。
+	// 2022年度以前の PDF には組版フッター（.indd）が無いため、pdftotext の改ページ（\f）を区切りにする
 	start := -1
 	for i, l := range raw {
 		if reFooter.MatchString(l) {
@@ -42,9 +43,17 @@ func ParseCase(text string) (Case, error) {
 		}
 	}
 	if start < 0 {
-		return Case{}, fmt.Errorf("parse case: 1ページ目の区切り（フッター）が見つからない")
+		for i, l := range raw {
+			if strings.Contains(l, "\f") {
+				start = i
+				break
+			}
+		}
 	}
-	lines := cleanLines(strings.Join(raw[start:], "\n"))
+	if start < 0 {
+		return Case{}, fmt.Errorf("parse case: 1ページ目の区切り（フッター・改ページ）が見つからない")
+	}
+	lines := cleanLines(strings.ReplaceAll(strings.Join(raw[start:], "\n"), "\f", "\n"))
 
 	qStart := -1
 	for i, l := range lines {
