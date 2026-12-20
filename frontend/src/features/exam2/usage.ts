@@ -1,5 +1,6 @@
 // 採点回数と、採点ボタンの押せる・押せないを決めるロジック。
 import { canScore } from "./answer";
+import { isScoringReleased } from "./release";
 import type { Usage } from "./types";
 
 export const LIMIT_REACHED_MESSAGE =
@@ -17,7 +18,10 @@ export function scoreAvailability(
   usage: Usage | null,
   text: string,
   limit: number,
+  release: string | undefined,
 ): ScoreAvailability {
+  // 未リリースの間は、案内を別に出すので理由は返さない
+  if (!isScoringReleased(release)) return { canScore: false, reason: null };
   if (usage !== null && usage.remainingToday <= 0) {
     return { canScore: false, reason: LIMIT_REACHED_MESSAGE };
   }

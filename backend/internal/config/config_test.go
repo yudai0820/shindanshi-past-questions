@@ -62,6 +62,20 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
+	t.Run("SCORING_DISABLED は true（大文字小文字・空白は問わない）のときだけ有効", func(t *testing.T) {
+		t.Setenv("DATABASE_URL", "postgres://example")
+		for v, want := range map[string]bool{"": false, "false": false, "1": false, "true": true, " TRUE ": true} {
+			t.Setenv("SCORING_DISABLED", v)
+			cfg, err := Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.ScoringDisabled != want {
+				t.Errorf("SCORING_DISABLED=%q: got %v, want %v", v, cfg.ScoringDisabled, want)
+			}
+		}
+	})
+
 	t.Run("上限が数値でなければエラー", func(t *testing.T) {
 		t.Setenv("DATABASE_URL", "postgres://example")
 		t.Setenv("SCORING_DAILY_LIMIT_GLOBAL", "abc")

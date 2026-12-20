@@ -13,6 +13,16 @@ export async function getUsage(): Promise<Usage | null> {
   }
 }
 
+/** エラーレスポンス（{"error":{"code"}}）のコード。読めなければ undefined。 */
+async function errorCode(res: Response): Promise<string | undefined> {
+  try {
+    const body = (await res.json()) as { error?: { code?: unknown } };
+    return typeof body.error?.code === "string" ? body.error.code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** AI で採点する。失敗したら ScoreError を投げる。 */
 export async function scoreAnswer(input: ScoringInput): Promise<ScoringResult> {
   let res: Response;
@@ -26,7 +36,8 @@ export async function scoreAnswer(input: ScoringInput): Promise<ScoringResult> {
     throw new ScoreError("network", NETWORK_ERROR_MESSAGE);
   }
   if (!res.ok) {
-    const { kind, message } = classifyScoreFailure(res.status);
+    const code = await errorCode(res);
+    const { kind, message } = classifyScoreFailure(res.status, code);
     throw new ScoreError(kind, message);
   }
   try {

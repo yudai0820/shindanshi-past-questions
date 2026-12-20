@@ -42,6 +42,8 @@ func run(logger *slog.Logger) error {
 	essay := handler.Essay{
 		Store:  st,
 		Limits: handler.Limits{PerGuest: cfg.ScoringLimitPerGuest, Global: cfg.ScoringLimitGlobal},
+
+		Disabled: cfg.ScoringDisabled,
 	}
 	if problem := config.APIKeyProblem(cfg.OpenAIAPIKey); problem != "" {
 		// キーの中身は出さない。設定し直すまで採点は使えない（503）

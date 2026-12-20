@@ -45,6 +45,9 @@ type Essay struct {
 	Store  EssayStore
 	Scorer scoring.Scorer
 	Limits Limits
+	// Disabled が true なら、採点は未リリースとして 503（scoring_not_released）を返す。
+	// OpenAI を呼ばず、採点回数も消費しない。
+	Disabled bool
 	// Now は現在時刻。nil なら time.Now。テストで差し替える。
 	Now func() time.Time
 }
@@ -114,6 +117,10 @@ func (h *handlers) createEssayAnswer(w http.ResponseWriter, r *http.Request) {
 	e := h.essay
 	if !sameOrigin(r) {
 		writeError(w, http.StatusForbidden, "forbidden", "このリクエストは許可されていません")
+		return
+	}
+	if e.Disabled {
+		writeError(w, http.StatusServiceUnavailable, "scoring_not_released", "AI 採点は 1/5 リリース予定です")
 		return
 	}
 	if !isJSON(r) {

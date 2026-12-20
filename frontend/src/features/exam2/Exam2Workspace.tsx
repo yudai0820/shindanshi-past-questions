@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FreshOnVisit } from "@/components/FreshOnVisit";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { countChars, isOverLimit } from "./answer";
 import { getUsage, scoreAnswer } from "./api";
 import { clearDraft, getDraftStorage, loadDraft, saveDraft } from "./draft";
+import { isScoringReleased, SCORING_RELEASE, scoringNotice } from "./release";
 import { ScoreError } from "./scoreError";
 import {
   editAnswer,
@@ -43,6 +45,8 @@ function WorkspaceBody({ data }: { data: CaseData }) {
   const [index, setIndex] = useState(0);
   const [states, setStates] = useState<Record<string, QuestionState>>({});
   const [usage, setUsage] = useState<Usage | null>(null);
+  const released = isScoringReleased(SCORING_RELEASE);
+  const notice = scoringNotice(SCORING_RELEASE);
   // 保存した下書きを戻した設問の ID
   const [restored, setRestored] = useState<Set<string>>(new Set());
 
@@ -66,6 +70,8 @@ function WorkspaceBody({ data }: { data: CaseData }) {
   }, [data]);
 
   useEffect(() => {
+    // 未リリースの間は採点を使わないので、残り回数も取得しない
+    if (!released) return;
     let cancelled = false;
     getUsage().then((u) => {
       if (!cancelled) setUsage(u);
@@ -73,13 +79,13 @@ function WorkspaceBody({ data }: { data: CaseData }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [released]);
 
   const question = data.questions[index];
   const state = states[question.id] ?? initialQuestionState;
   const count = countChars(state.text);
   const over = isOverLimit(state.text, question.limit);
-  const availability = scoreAvailability(usage, state.text, question.limit);
+  const availability = scoreAvailability(usage, state.text, question.limit, SCORING_RELEASE);
   const isLast = index === data.questions.length - 1;
 
   function update(id: string, fn: (s: QuestionState) => QuestionState) {
@@ -249,6 +255,13 @@ function WorkspaceBody({ data }: { data: CaseData }) {
               >
                 AI で採点する
               </Button>
+              {notice !== null && (
+                <div className="flex justify-center">
+                  <Badge variant="secondary" className="h-auto whitespace-normal py-1 text-sm">
+                    {notice}
+                  </Badge>
+                </div>
+              )}
               {state.error && (
                 <p role="alert" className="rounded-lg bg-incorrect-soft p-3 text-sm text-incorrect">
                   {state.error}

@@ -3,7 +3,7 @@
 中小企業診断士試験の対策 Web アプリです。アプリ開発講座の卒業制作（提出期限 2027-01-24）。
 
 - **1次試験**：過去問を科目・年度ごとに解き、正誤と解説を確認する
-- **2次試験**：事例の設問に記述で解答し、AI（OpenAI API）が採点・講評する
+- **2次試験**：事例の設問に記述で解答し、AI（OpenAI API）が採点・講評する（AI 採点は 1/5 リリース予定。それまでは解答の入力・下書きだけ使える）
 
 コンセプト：**スマホファースト**のシンプルな UI で、**いつでもサクッと**問題に挑戦でき、**楽しく毎日続けられる**こと。
 
@@ -126,6 +126,7 @@ go -C backend run ./cmd/explainer --subject C --year 2026 --limit 10
 | `OPENAI_MODEL` | Vercel の環境変数・ワークフロー入力（任意） | 採点・解説の作成に使うモデル。未設定なら `gpt-5.4-mini` |
 | `SCORING_DAILY_LIMIT_PER_GUEST` | Vercel の環境変数（任意） | ゲストIDごとの1日（日本時間）の採点回数の上限。未設定なら 5 |
 | `SCORING_DAILY_LIMIT_GLOBAL` | Vercel の環境変数（任意） | アプリ全体の1日（日本時間）の採点回数の上限。未設定なら 100 |
+| `SCORING_DISABLED` | Vercel の環境変数（Production） | `true`（大文字小文字・前後の空白は問わない）なら採点 API（`POST /api/essay-answers`）は OpenAI を呼ばず 503（`scoring_not_released`）を返し、採点回数も消費しない。2026-12-21 から本番は `true`（1/5 リリースまで）。画面側は `frontend/src/features/exam2/release.ts` の `SCORING_RELEASE` を `undefined` にすると採点ボタンが戻る |
 | `MIGRATION_DATABASE_URL` | GitHub の Secret | マイグレーション用の接続（Session pooler、ポート 5432） |
 | `CLAUDE_CODE_OAUTH_TOKEN` | GitHub の Secret | 実装・レビュー・修正エージェント（Claude Code GitHub Actions）の認証 |
 | `PRODUCTION_URL` | GitHub の Variable（任意） | 6時間ごとの本番ヘルスチェック（Supabase の自動停止対策）の接続先。未設定なら本番 URL を使う |

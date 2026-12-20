@@ -1,6 +1,14 @@
 // 採点の失敗を、画面に出す文言と種類に直す。
 
-export type ScoreErrorKind = "rate_limited" | "failed" | "unavailable" | "invalid" | "network";
+import { SCORING_NOT_RELEASED_MESSAGE } from "./release";
+
+export type ScoreErrorKind =
+  | "rate_limited"
+  | "failed"
+  | "unavailable"
+  | "not_released"
+  | "invalid"
+  | "network";
 
 export class ScoreError extends Error {
   constructor(
@@ -11,8 +19,17 @@ export class ScoreError extends Error {
   }
 }
 
-/** HTTP ステータスから、失敗の種類と利用者向けの文言を決める。 */
-export function classifyScoreFailure(status: number): { kind: ScoreErrorKind; message: string } {
+/**
+ * HTTP ステータス（と API のエラーコード）から、失敗の種類と利用者向けの文言を決める。
+ * 503 は、コードが scoring_not_released なら未リリースの案内にする。
+ */
+export function classifyScoreFailure(
+  status: number,
+  code?: string,
+): { kind: ScoreErrorKind; message: string } {
+  if (status === 503 && code === "scoring_not_released") {
+    return { kind: "not_released", message: SCORING_NOT_RELEASED_MESSAGE };
+  }
   switch (status) {
     case 429:
       return {

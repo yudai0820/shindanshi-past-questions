@@ -343,7 +343,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "503":
-          description: 採点が未設定（API キーなし）
+          description: |
+            採点を利用できない。エラーコードは次のどちらか。
+            - `scoring_unavailable`：採点が未設定（API キーなし）
+            - `scoring_not_released`：AI 採点が未リリース（環境変数 `SCORING_DISABLED=true`）。メッセージは「AI 採点は 1/5 リリース予定です」。OpenAI を呼ばず、採点回数も消費しない
           content:
             application/json:
               schema:
