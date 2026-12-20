@@ -91,3 +91,16 @@ func TestValidateWithFigures(t *testing.T) {
 		t.Errorf("r = %+v", r)
 	}
 }
+
+func TestParseLayoutControlChars(t *testing.T) {
+	text := "<doc><page width=\"600\" height=\"800\"><flow><block>" +
+		"<line xMin=\"50\" yMin=\"100\" xMax=\"300\" yMax=\"110\"><word xMin=\"50\" yMin=\"100\" xMax=\"80\" yMax=\"110\">第１問\a\b</word></line>" +
+		"</block></flow></page></doc>"
+	pages, err := ParseLayout(text)
+	if err != nil {
+		t.Fatalf("制御文字を含むレイアウトでエラー: %v", err)
+	}
+	if len(pages) != 1 || len(pages[0].Lines) != 1 {
+		t.Fatalf("pages = %+v", pages)
+	}
+}

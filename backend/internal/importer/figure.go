@@ -50,6 +50,8 @@ type QuestionKey struct{ Number, Sub int }
 
 // ParseLayout は `pdftotext -bbox-layout` の出力からページ・行を読み取る。
 func ParseLayout(text string) ([]Page, error) {
+	// PDF によっては XML で使えない制御文字（U+0007・U+0008 など）が含まれるので取り除く
+	text = stripControl(text)
 	dec := xml.NewDecoder(strings.NewReader(text))
 	dec.Strict = false
 	var pages []Page
@@ -285,4 +287,14 @@ func RegionMarkers(pages []Page, regs []Region) int {
 		}
 	}
 	return next
+}
+
+// stripControl は、XML で使えない制御文字（タブ・改行・復帰以外の U+0000〜U+001F）を取り除く。
+func stripControl(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 && r != '\t' && r != '\n' && r != '\r' {
+			return -1
+		}
+		return r
+	}, s)
 }
