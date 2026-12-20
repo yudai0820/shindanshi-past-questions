@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   accuracyPercent,
+  canGoBack,
+  dragOffset,
+  isNearThreshold,
+  limitedOffset,
+  previousQuestion,
+  swipeAction,
+  swipeDirection,
   skipQuestion,
   skippedIndexes,
   answeredCount,
@@ -13,6 +20,62 @@ import {
   selectChoice,
   summarize,
 } from "./practice";
+
+describe("previousQuestion / 戻る", () => {
+  it("1問目では戻れない", () => {
+    const s = initialState(3);
+    expect(canGoBack(s)).toBe(false);
+    expect(previousQuestion(s)).toBe(s);
+  });
+  it("解答済みの問題に戻ると解答が残り、選び直せない", () => {
+    let s = selectChoice(initialState(3), 2, 4);
+    s = nextQuestion(s);
+    s = previousQuestion(s);
+    expect(s.index).toBe(0);
+    expect(currentAnswer(s)).toBe(2);
+    expect(selectChoice(s, 1, 4)).toBe(s);
+  });
+  it("スキップした問題に戻ると未解答で、解くとスキップから外れる", () => {
+    let s = skipQuestion(initialState(3));
+    s = previousQuestion(s);
+    expect(currentAnswer(s)).toBeNull();
+    expect(skippedIndexes(s)).toEqual([0]);
+    s = selectChoice(s, 0, 4);
+    expect(skippedIndexes(s)).toEqual([]);
+    expect(summarize(s, [0, 0, 0]).skipped).toBe(0);
+  });
+  it("終了後は戻れない", () => {
+    const s = skipQuestion(initialState(1));
+    expect(canGoBack(s)).toBe(false);
+  });
+});
+
+describe("swipe", () => {
+  it("しきい値以上の横移動で方向を返す", () => {
+    expect(swipeDirection(-100, 10)).toBe("left");
+    expect(swipeDirection(100, -10)).toBe("right");
+  });
+  it("しきい値未満・縦優勢は null", () => {
+    expect(swipeDirection(-79, 0)).toBeNull();
+    expect(swipeDirection(90, 120)).toBeNull();
+  });
+  it("左は未解答でスキップ、解答済みで次へ、右は戻る", () => {
+    const s0 = initialState(3);
+    expect(swipeAction(s0, "left")).toBe("skip");
+    expect(swipeAction(s0, "right")).toBe("none");
+    const s1 = selectChoice(s0, 0, 4);
+    expect(swipeAction(s1, "left")).toBe("next");
+    const s2 = nextQuestion(s1);
+    expect(swipeAction(s2, "right")).toBe("back");
+  });
+  it("カードの動きは制限される", () => {
+    expect(dragOffset(500)).toBe(48);
+    expect(dragOffset(-500)).toBe(-48);
+    expect(limitedOffset(500, false)).toBe(12);
+    expect(isNearThreshold(40)).toBe(true);
+    expect(isNearThreshold(10)).toBe(false);
+  });
+});
 
 describe("selectChoice", () => {
   it("選ぶと解答が記録される", () => {
