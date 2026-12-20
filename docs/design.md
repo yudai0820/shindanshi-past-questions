@@ -205,6 +205,14 @@ flowchart LR
 | 生成AI | OpenAI API（Chat Completions を標準 `net/http` で呼ぶ。SDK は使わない）。既定は mini クラス（`gpt-5.4-mini`）、`OPENAI_MODEL` で切り替え。提供元は `Scorer` インターフェースで差し替え可能 | 2次の記述採点。結果は JSON（Structured Outputs）で受け取り DB に保存 |
 | CI・自動化 | GitHub Actions | テスト・lint・型チェック・ビルド・マイグレーション・死活監視、Claude Code による実装・レビュー（→ 10.2） |
 
+#### 画面の状態の扱い（`cacheComponents`）
+
+`cacheComponents: true` のため、Next.js 16 は一度開いたページを React の `<Activity>`（hidden）で残し、`useState` の値を次に開いたときにも引き継ぐ（最大3ページ）。演習の状態は localStorage などに保存していないので、何もしないと「同じ年度を開き直しても前回の続き・結果の画面のまま」になる。扱いは次のとおり。
+
+- 1次の演習（`Exam1Practice`）・2次の解答画面（`Exam2Workspace`）：`FreshOnVisit`（`useRouter().bfcacheId` を `key` にした包み）で包む。リンク・`router.push` で開くたびに初期状態（1問目、解答・採点結果なし）から始まる。ブラウザの戻る・進むでは `bfcacheId` が変わらないので、直前の状態に戻る（誤って戻っても解答が消えない）。2次の下書きも開き直しでは残さない
+- トップの年度選択シート：トップが非表示になるときに `useLayoutEffect` のクリーンアップで閉じる（`sheetOnHide`）。戻ったときに開いたままにならない
+- 新しく状態を持つ画面を作るときは、開き直したときに残すか捨てるかを決め、捨てるなら上の方法で初期化する
+
 ### 4.4 Supabase の構成と自動停止対策
 
 | 項目 | 方針 |

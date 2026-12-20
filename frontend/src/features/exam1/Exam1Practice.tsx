@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { FreshOnVisit } from "@/components/FreshOnVisit";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import {
@@ -58,16 +59,27 @@ function CrossIcon({ className }: { className?: string }) {
   );
 }
 
-export function Exam1Practice({
-  session,
-  backHref = "/",
-  backLabel = "トップへ戻る",
-}: {
+type PracticeProps = {
   session: Exam1Session;
   /** 戻り先（解き直しでは学習履歴） */
   backHref?: string;
   backLabel?: string;
-}) {
+};
+
+// 開き直したら1問目から始める（cacheComponents で画面の状態が残るのを防ぐ。docs/design.md 参照）
+export function Exam1Practice(props: PracticeProps) {
+  return (
+    <FreshOnVisit>
+      <PracticeBody {...props} />
+    </FreshOnVisit>
+  );
+}
+
+function PracticeBody({
+  session,
+  backHref = "/",
+  backLabel = "トップへ戻る",
+}: PracticeProps) {
   const { questions } = session;
   const total = questions.length;
   const [state, setState] = useState(() => initialState(total));

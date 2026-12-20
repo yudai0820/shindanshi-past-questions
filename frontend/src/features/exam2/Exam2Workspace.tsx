@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { FreshOnVisit } from "@/components/FreshOnVisit";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -26,7 +27,16 @@ import { consumeOne, exhausted, remainingText, scoreAvailability } from "./usage
 
 type PanelTab = "passage" | "question";
 
+// 別の事例・年度を開き直したときに、前回の解答・採点結果を残さない（docs/design.md 参照）
 export function Exam2Workspace({ data }: { data: CaseData }) {
+  return (
+    <FreshOnVisit>
+      <WorkspaceBody data={data} />
+    </FreshOnVisit>
+  );
+}
+
+function WorkspaceBody({ data }: { data: CaseData }) {
   const [tab, setTab] = useState<PanelTab>("question");
   const [index, setIndex] = useState(0);
   const [states, setStates] = useState<Record<string, QuestionState>>({});
