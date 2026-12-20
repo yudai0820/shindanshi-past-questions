@@ -16,7 +16,7 @@ export function SubjectGrid({
   return (
     <ul className="grid grid-cols-2 gap-3">
       {subjects.map((s) => {
-        const format = examFormatLabel(s.name);
+        const format = examFormatLabel(s.name, yearsBySubject[s.id]);
         const total = totalQuestions(yearsBySubject[s.id]);
         return (
           <li key={s.id}>
