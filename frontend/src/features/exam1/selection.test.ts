@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { examFormatLabel, findSubject, totalQuestions } from "./selection";
+import {
+  examFormatLabel,
+  findSubject,
+  latestQuestionCount,
+  totalQuestions,
+} from "./selection";
 
 const subjects = [
   { id: 1, name: "経済学・経済政策", sortOrder: 1 },
@@ -14,11 +19,43 @@ describe("findSubject", () => {
   });
 });
 
+const y = (year: number, questionCount: number) => ({
+  year,
+  yearLabel: `${year}年度`,
+  questionCount,
+});
+
+describe("latestQuestionCount", () => {
+  it("最新年度の問題数を返す（並び順に依存しない）", () => {
+    expect(latestQuestionCount([y(2024, 40), y(2026, 41), y(2025, 39)])).toBe(
+      41,
+    );
+  });
+  it("取得できない場合は null", () => {
+    expect(latestQuestionCount(null)).toBeNull();
+    expect(latestQuestionCount(undefined)).toBeNull();
+    expect(latestQuestionCount([])).toBeNull();
+    expect(latestQuestionCount([y(2026, 0)])).toBeNull();
+  });
+});
+
 describe("examFormatLabel", () => {
-  it("科目の問題数の目安と試験時間を返す", () => {
-    expect(examFormatLabel("経済学・経済政策")).toBe("25問・60分");
-    expect(examFormatLabel("企業経営理論")).toBe("約40問・90分");
-    expect(examFormatLabel("知らない科目")).toBeNull();
+  it("最新年度の問題数と試験時間を返す（「約」を付けない）", () => {
+    expect(examFormatLabel("企業経営理論", [y(2025, 40), y(2026, 41)])).toBe(
+      "41問・90分",
+    );
+    expect(examFormatLabel("経済学・経済政策", [y(2026, 25)])).toBe(
+      "25問・60分",
+    );
+  });
+  it("問題数を取得できなければ試験時間だけ", () => {
+    expect(examFormatLabel("運営管理", null)).toBe("90分");
+    expect(examFormatLabel("運営管理")).toBe("90分");
+    expect(examFormatLabel("運営管理", [])).toBe("90分");
+  });
+  it("試験時間が不明な科目は問題数だけ。両方不明なら null", () => {
+    expect(examFormatLabel("知らない科目", [y(2026, 10)])).toBe("10問");
+    expect(examFormatLabel("知らない科目", null)).toBeNull();
   });
 });
 
