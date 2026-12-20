@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>トップ（スマホ・1次／2次のスライド切り替え）</title>
+<style>
+body{margin:0}
+button{font-family:inherit}
+a{text-decoration:none;color:inherit}
+</style>
+</head>
+<body>
+<!-- 1次試験タブを選んだ状態。2次試験タブを選ぶと、カード領域が左へスライドして事例カード（2列）が現れる。カード領域を左右にスワイプしても切り替わる -->
+<div style="width:375px;min-height:700px;box-sizing:border-box;background:#F4F5F7;font-family:'Noto Sans JP',sans-serif;color:#16191D;display:flex;flex-direction:column">
+  <header style="height:56px;box-sizing:border-box;background:#FFFFFF;border-bottom:1px solid #DDE1E6;padding:0 8px 0 16px;display:flex;align-items:center;justify-content:space-between">
+    <span style="font-size:16px;font-weight:700">中小企業診断士 試験対策</span>
+  </header>
+  <main style="padding:24px 16px;display:flex;flex-direction:column;gap:16px">
+    <div role="tablist" aria-label="試験の切り替え" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#EEF0F3;border-radius:12px;padding:4px">
+      <button role="tab" aria-selected="true" style="min-height:44px;border:0;border-radius:8px;background:#FFFFFF;font-size:16px;font-weight:700;color:#2445B8;box-shadow:0 1px 2px rgba(0,0,0,.08)">1次試験</button>
+      <button role="tab" aria-selected="false" style="min-height:44px;border:0;border-radius:8px;background:transparent;font-size:16px;color:#5F6875">2次試験</button>
+    </div>
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font-size:20px;font-weight:700">科目を選ぶ</h2>
+      <ul style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+        <li><a href="#" style="display:flex;min-height:96px;box-sizing:border-box;align-items:center;background:#FFFFFF;border:1px solid #DDE1E6;border-radius:12px;padding:12px;font-size:16px;font-weight:700">経済学・経済政策</a></li>
+        <li><a href="#" style="display:flex;min-height:96px;box-sizing:border-box;align-items:center;background:#FFFFFF;border:1px solid #DDE1E6;border-radius:12px;padding:12px;font-size:16px;font-weight:700">財務・会計</a></li>
+        <li><a href="#" style="display:flex;min-height:96px;box-sizing:border-box;align-items:center;background:#FFFFFF;border:1px solid #DDE1E6;border-radius:12px;padding:12px;font-size:16px;font-weight:700">企業経営理論</a></li>
+        <li><a href="#" style="display:flex;min-height:96px;box-sizing:border-box;align-items:center;background:#FFFFFF;border:1px solid #DDE1E6;border-radius:12px;padding:12px;font-size:16px;font-weight:700">運営管理</a></li>
+      </ul>
+    </section>
+  </main>
+</div>
+</body>
+</html>

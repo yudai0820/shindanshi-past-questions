@@ -5,6 +5,7 @@
 
 | ファイル | 画面 | 幅 |
 | --- | --- | --- |
+| `HomeMobile.html` | トップ：1次／2次のスライド切り替え（1次を選択中、Issue #101） | 375px |
 | `Exam1MobileBefore.dc.html` | 1次 問題演習：解答前 | 375px |
 | `Exam1MobileAnswered.dc.html` | 1次 問題演習：解答後（不正解の例） | 375px |
 | `Exam1Desktop.dc.html` | 1次 問題演習：解答後 | PC |
