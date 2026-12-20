@@ -19,7 +19,7 @@
 | [openapi.yaml](openapi.yaml) | API 仕様（正） |
 | [CLAUDE.md](CLAUDE.md) | エージェントが守る開発ルール |
 
-本番：https://shindanshi-past-questions.vercel.app （Basic 認証あり。ID・パスワードはオーナーに確認してください）
+本番：https://shindanshi-past-questions.vercel.app （2026-12-21 から Basic 認証なしで公開）
 
 ## 技術構成
 
@@ -119,7 +119,7 @@ go -C backend run ./cmd/explainer --subject C --year 2026 --limit 10
 | 名前 | 種類・設定場所 | 用途 |
 |---|---|---|
 | `DATABASE_URL` | Vercel の環境変数（Production） | backend から Supabase への接続（Transaction pooler、ポート 6543） |
-| `BASIC_AUTH_USER` | Vercel の環境変数（Production） | アプリ全体の Basic 認証の ID。`BASIC_AUTH_PASSWORD` と両方が設定されているときだけ認証を有効にする（未設定のローカル開発では認証なし） |
+| `BASIC_AUTH_USER` | Vercel の環境変数（Production） | アプリ全体の Basic 認証の ID。`BASIC_AUTH_PASSWORD` と両方が設定されているときだけ認証を有効にする（未設定のローカル開発では認証なし）。2026-12-21 から本番は解除中（2つの変数の対象を Preview に移している。戻すときは対象を Production にして再デプロイ） |
 | `BASIC_AUTH_PASSWORD` | Vercel の環境変数（Production） | アプリ全体の Basic 認証のパスワード（frontend の `src/proxy.ts` と backend の両方で使う） |
 | `OPENAI_API_KEY` | Vercel の環境変数（Production）・GitHub の Secret | OpenAI の API キー。Vercel では2次の AI 採点で backend だけが読む（未設定なら `POST /api/essay-answers` は 503）。GitHub では1次の解説の作成（`cmd/explainer`、ワークフロー `Explain questions`）で使う |
 | `OPENAI_MODEL` | Vercel の環境変数・ワークフロー入力（任意） | 採点・解説の作成に使うモデル。未設定なら `gpt-5.4-mini` |
