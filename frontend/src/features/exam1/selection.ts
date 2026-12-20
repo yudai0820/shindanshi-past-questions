@@ -31,3 +31,11 @@ export function examFormatLabel(subjectName: string): string | null {
 export function isPreparing(years: YearSummary[] | null | undefined): boolean {
   return !years || years.length === 0;
 }
+
+/** 収録している問題数（全年度の合計）。取得に失敗した科目は null。 */
+export function totalQuestions(
+  years: YearSummary[] | null | undefined,
+): number | null {
+  if (!years) return null;
+  return years.reduce((sum, y) => sum + y.questionCount, 0);
+}

@@ -3,7 +3,9 @@ import {
   examFormatLabel,
   findSubject,
   isPreparing,
+  totalQuestions,
 } from "./selection";
+import type { YearSummary } from "./types";
 
 const subjects = [
   { id: 1, name: "経済学・経済政策", sortOrder: 1 },
@@ -40,5 +42,20 @@ describe("isPreparing", () => {
     expect(isPreparing(undefined)).toBe(true);
     expect(isPreparing([])).toBe(true);
     expect(isPreparing([y(2026, 25)])).toBe(false);
+  });
+});
+
+describe("totalQuestions", () => {
+  it("全年度の問題数を合計する", () => {
+    expect(
+      totalQuestions([
+        { year: 2026, yearLabel: "令和8年度", questionCount: 25 },
+        { year: 2025, yearLabel: "令和7年度", questionCount: 24 },
+      ] satisfies YearSummary[]),
+    ).toBe(49);
+  });
+  it("取得できないときは null", () => {
+    expect(totalQuestions(null)).toBeNull();
+    expect(totalQuestions(undefined)).toBeNull();
   });
 });

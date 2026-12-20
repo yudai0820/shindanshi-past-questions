@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { examFormatLabel, findSubject, isPreparing } from "./selection";
+import { examFormatLabel, findSubject, isPreparing, totalQuestions } from "./selection";
 import type { Subject, YearSummary } from "./types";
 
 // スマホファースト：科目一覧（/exam1）と年度一覧（/exam1/[subjectId]）を別の画面にする。
@@ -18,6 +18,7 @@ export function SubjectGrid({
       {subjects.map((s) => {
         const format = examFormatLabel(s.name);
         const preparing = isPreparing(yearsBySubject[s.id]);
+        const total = totalQuestions(yearsBySubject[s.id]);
         return (
           <li key={s.id}>
             <Link
@@ -32,9 +33,9 @@ export function SubjectGrid({
                 {format && (
                   <span className="text-xs text-muted-foreground">{format}</span>
                 )}
-                {preparing && (
-                  <span className="text-xs font-medium text-primary">準備中</span>
-                )}
+                <span className="text-xs font-medium text-primary">
+                  {preparing || total === null ? "準備中" : `収録 ${total}問`}
+                </span>
               </span>
             </Link>
           </li>
