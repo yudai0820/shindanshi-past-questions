@@ -34,8 +34,10 @@ export function Exam2YearSelect({
         >
           ‹ 事例を選び直す
         </Link>
-        <h1 className="text-xl font-bold">{caseName(caseNumber)}</h1>
-        {theme && <p className="text-sm text-muted-foreground">{theme}</p>}
+        <div className="flex items-baseline gap-2">
+          <h1 className="text-xl font-bold">{caseName(caseNumber)}</h1>
+          {theme && <span className="text-sm text-muted-foreground">{theme}</span>}
+        </div>
         <p className="text-sm text-muted-foreground">年度を選んでください</p>
       </header>
       {years.length === 0 ? (
