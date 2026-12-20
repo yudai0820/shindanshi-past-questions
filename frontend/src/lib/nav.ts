@@ -35,3 +35,12 @@ export const MENU_ITEMS: readonly MenuItem[] = [
 export function isAvailable(item: MenuItem): boolean {
   return item.release === undefined;
 }
+
+/** ヘッダー右上のログイン（ユーザーアイコン）の項目 */
+export const LOGIN_ITEM: MenuItem =
+  MENU_ITEMS.find((item) => item.href === "/login") ?? { label: "ログイン", href: "/login" };
+
+/** 未提供の項目を押したときに出す案内。提供中なら null（そのままリンクとして動く） */
+export function comingSoonNotice(item: MenuItem): string | null {
+  return isAvailable(item) ? null : `${item.label}は ${item.release}です`;
+}
