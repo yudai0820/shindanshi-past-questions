@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { countChars, isOverLimit } from "./answer";
 import { getUsage, scoreAnswer } from "./api";
+import { clearDraft, getDraftStorage, loadDraft, saveDraft } from "./draft";
 import { ScoreError } from "./scoreError";
 import {
   editAnswer,
@@ -27,7 +28,8 @@ import { consumeOne, exhausted, remainingText, scoreAvailability } from "./usage
 
 type PanelTab = "passage" | "question";
 
-// 別の事例・年度を開き直したときに、前回の解答・採点結果を残さない（docs/design.md 参照）
+// 別の事例・年度を開き直したときに、前回の設問・タブ・採点結果を残さない（docs/design.md 参照）。
+// 解答の下書きだけは localStorage に残し、開いたときに戻す
 export function Exam2Workspace({ data }: { data: CaseData }) {
   return (
     <FreshOnVisit>
@@ -41,6 +43,27 @@ function WorkspaceBody({ data }: { data: CaseData }) {
   const [index, setIndex] = useState(0);
   const [states, setStates] = useState<Record<string, QuestionState>>({});
   const [usage, setUsage] = useState<Usage | null>(null);
+  // 保存した下書きを戻した設問の ID
+  const [restored, setRestored] = useState<Set<string>>(new Set());
+
+  // localStorage はブラウザでしか読めないので、マウント後に下書きを戻す
+  useEffect(() => {
+    const storage = getDraftStorage();
+    const next: Record<string, QuestionState> = {};
+    const ids = new Set<string>();
+    for (const q of data.questions) {
+      const text = loadDraft(storage, data.id, q.id, q.limit);
+      if (text !== null) {
+        next[q.id] = { phase: "before", text };
+        ids.add(q.id);
+      }
+    }
+    // 外部（localStorage）の値をマウント時に1回だけ取り込む
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setStates((prev) => ({ ...next, ...prev }));
+    setRestored(ids);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [data]);
 
   useEffect(() => {
     let cancelled = false;
@@ -169,13 +192,38 @@ function WorkspaceBody({ data }: { data: CaseData }) {
               <CardTitle>あなたの解答</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
+              {restored.has(question.id) && state.phase === "before" && state.text !== "" && (
+                <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+                  <span>前回の下書きを表示しています</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11"
+                    onClick={() => {
+                      clearDraft(getDraftStorage(), data.id, question.id);
+                      update(question.id, () => initialQuestionState);
+                      setRestored((prev) => {
+                        const next = new Set(prev);
+                        next.delete(question.id);
+                        return next;
+                      });
+                    }}
+                  >
+                    下書きを消す
+                  </Button>
+                </div>
+              )}
               <Textarea
                 aria-label="解答欄"
                 className="min-h-40 text-base leading-8"
                 value={state.text}
                 readOnly={state.phase !== "before"}
                 disabled={state.phase === "scoring"}
-                onChange={(e) => update(question.id, (s) => editAnswer(s, e.target.value))}
+                onChange={(e) => {
+                  const text = e.target.value;
+                  update(question.id, (s) => editAnswer(s, text));
+                  saveDraft(getDraftStorage(), data.id, question.id, text);
+                }}
               />
               <div className="flex items-center justify-between text-sm">
                 <span className={cn(over ? "font-bold text-incorrect" : "text-muted-foreground")}>
