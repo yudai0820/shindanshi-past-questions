@@ -34,6 +34,7 @@ describe("toCaseData", () => {
   it("与件文を段落に分け、設問を画面用に変換する", () => {
     const d = toCaseData(api);
     expect(d.title).toBe("事例Ⅱ");
+    expect(d.number).toBe(2);
     expect(d.year).toBe("令和7年度");
     expect(d.paragraphs).toEqual(["A社は…", "B社は…"]);
     expect(d.questions[0]).toMatchObject({ label: "第1問", limit: 80, points: 20, text: "設問1" });

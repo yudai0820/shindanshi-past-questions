@@ -6,7 +6,7 @@ export const EXAM2_CASES = [
   { name: "事例Ⅳ", theme: "財務・会計" },
 ] as const;
 
-/** 事例カードの遷移先（事例の番号は 1 から） */
+/** 事例カードの遷移先（事例の番号は 1 から）。その事例の年度一覧へ進む */
 export function exam2CaseHref(index: number): string {
-  return `/exam2#case-${index + 1}`;
+  return `/exam2/${index + 1}`;
 }

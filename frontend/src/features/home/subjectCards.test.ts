@@ -9,7 +9,7 @@ describe("EXAM2_CASES", () => {
 
 describe("exam2CaseHref", () => {
   it("事例の番号は 1 から", () => {
-    expect(exam2CaseHref(0)).toBe("/exam2#case-1");
-    expect(exam2CaseHref(3)).toBe("/exam2#case-4");
+    expect(exam2CaseHref(0)).toBe("/exam2/1");
+    expect(exam2CaseHref(3)).toBe("/exam2/4");
   });
 });

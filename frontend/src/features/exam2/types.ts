@@ -31,6 +31,8 @@ export type Question = {
 
 export type CaseData = {
   id: string;
+  /** 事例の番号（1〜4）。年度一覧へ戻るリンクに使う */
+  number: number;
   title: string;
   year: string;
   paragraphs: string[];
