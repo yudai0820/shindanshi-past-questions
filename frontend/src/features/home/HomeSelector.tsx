@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   Sheet,
   SheetContent,
@@ -22,6 +22,7 @@ import {
   isSheetOpen,
   isTargetSelected,
   openSheet,
+  sheetOnHide,
   type YearSheetState,
 } from "./yearSheet";
 
@@ -43,6 +44,11 @@ export function HomeSelector({
 }) {
   const [sheet, setSheet] = useState<YearSheetState>(SHEET_CLOSED);
   const target = sheet.target;
+
+  // 別の画面へ進んでトップが非表示になるとき、シートを閉じる（戻ったときに開いたままにしない）
+  useLayoutEffect(() => {
+    return () => setSheet(sheetOnHide);
+  }, []);
 
   const exam1 = (
     <section className="flex flex-col gap-3">

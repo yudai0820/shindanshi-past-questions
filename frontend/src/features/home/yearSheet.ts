@@ -19,6 +19,15 @@ export function closeSheet(): YearSheetState {
   return SHEET_CLOSED;
 }
 
+/**
+ * トップが非表示になる（年度を選んで別の画面へ進む）ときのシートの状態。
+ * cacheComponents で状態が残るため、戻ったときにシートが開いたままにならないよう閉じる。
+ * すでに閉じているときは同じ状態を返す（無駄な再描画をしない）
+ */
+export function sheetOnHide(state: YearSheetState): YearSheetState {
+  return isSheetOpen(state) ? SHEET_CLOSED : state;
+}
+
 export function isSheetOpen(state: YearSheetState): boolean {
   return state.target !== null;
 }

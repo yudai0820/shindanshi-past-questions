@@ -6,8 +6,21 @@ import {
   isSheetOpen,
   isTargetSelected,
   openSheet,
+  sheetOnHide,
   tabFromHash,
 } from "./yearSheet";
+
+describe("トップが非表示になるときのシート", () => {
+  it("開いていたら閉じる", () => {
+    const s = openSheet({ kind: "exam1", subjectId: 2 });
+    expect(sheetOnHide(s)).toBe(SHEET_CLOSED);
+    expect(isSheetOpen(sheetOnHide(s))).toBe(false);
+  });
+
+  it("閉じていたら同じ状態を返す", () => {
+    expect(sheetOnHide(SHEET_CLOSED)).toBe(SHEET_CLOSED);
+  });
+});
 
 describe("年度選択シートの状態", () => {
   it("最初は閉じている", () => {
