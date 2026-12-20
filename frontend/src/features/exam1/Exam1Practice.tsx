@@ -15,6 +15,8 @@ import {
   isFinished,
   nextQuestion,
   selectChoice,
+  skipQuestion,
+  skippedIndexes,
   summarize,
 } from "./practice";
 import { saveAnswer } from "./api";
@@ -89,6 +91,8 @@ export function Exam1Practice({
     [question, state],
   );
   const next = useCallback(() => setState((s) => nextQuestion(s)), []);
+  // スキップした問題は解答として送信しない（未解答のまま。学習履歴にも残さない）
+  const skip = useCallback(() => setState((s) => skipQuestion(s)), []);
 
   // PC：1〜4（5択の問題は 1〜5）で選択、Enter で次の問題へ
   useEffect(() => {
@@ -142,7 +146,10 @@ export function Exam1Practice({
           </div>
         </div>
         <Progress
-          value={(answeredCount(state) / total) * 100}
+          value={
+            ((answeredCount(state) + skippedIndexes(state).length) / total) *
+            100
+          }
           aria-label="進捗"
           className="gap-2"
         >
@@ -155,10 +162,15 @@ export function Exam1Practice({
   );
 
   if (!question) {
-    const { correct } = summarize(
+    const {
+      correct,
+      answered: answeredTotal,
+      skipped,
+    } = summarize(
       state,
       questions.map((q) => q.correctIndex),
     );
+    const skippedList = skippedIndexes(state);
     return (
       <>
         {header}
@@ -168,11 +180,47 @@ export function Exam1Practice({
               <h1 className="text-2xl font-bold">結果</h1>
               <p role="status" className="text-base">
                 <span className="text-2xl font-bold text-primary">
-                  {total}問中{correct}問正解
+                  {answeredTotal}問中{correct}問正解
                 </span>
               </p>
+              {skipped > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  スキップ {skipped}問（正誤の集計には含めていません）
+                </p>
+              )}
             </CardContent>
           </Card>
+          {skippedList.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-base font-semibold">スキップした問題</h2>
+              <ul className="flex flex-col gap-2">
+                {skippedList.map((i) => {
+                  const q = questions[i];
+                  return (
+                    <li key={q.id}>
+                      <details className="rounded-xl border border-border bg-card p-4">
+                        <summary className="min-h-11 cursor-pointer text-base font-semibold">
+                          {questionTitle(q)}
+                        </summary>
+                        <div className="flex flex-col gap-2 pt-2">
+                          <p className="text-base leading-relaxed whitespace-pre-wrap">
+                            {q.body}
+                          </p>
+                          <p className="text-sm">
+                            正解は <strong>{q.choices[q.correctIndex].label}</strong>{" "}
+                            です
+                          </p>
+                          <p className="text-base leading-relaxed whitespace-pre-wrap text-muted-foreground">
+                            {q.explanation || "解説は準備中です"}
+                          </p>
+                        </div>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
           <Link
             href={backHref}
             className={cn(
@@ -323,6 +371,17 @@ export function Exam1Practice({
               );
             })}
           </ul>
+
+          {!answered && (
+            <Button
+              variant="ghost"
+              size="lg"
+              onClick={skip}
+              className="min-h-11 w-full text-base text-muted-foreground"
+            >
+              スキップ
+            </Button>
+          )}
         </div>
 
         {answered && (

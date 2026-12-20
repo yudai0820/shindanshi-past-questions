@@ -5,12 +5,24 @@ export type PracticeState = {
   index: number;
   /** 問題ごとの解答（未解答は null） */
   answers: (number | null)[];
+  /** 問題ごとのスキップ済みフラグ（スキップは未解答として扱う） */
+  skipped: boolean[];
 };
 
-export type Summary = { total: number; correct: number };
+export type Summary = {
+  total: number;
+  correct: number;
+  /** 解答した問題数（スキップを含まない） */
+  answered: number;
+  skipped: number;
+};
 
 export function initialState(total: number): PracticeState {
-  return { index: 0, answers: Array<number | null>(total).fill(null) };
+  return {
+    index: 0,
+    answers: Array<number | null>(total).fill(null),
+    skipped: Array<boolean>(total).fill(false),
+  };
 }
 
 export function isFinished(state: PracticeState): boolean {
@@ -46,7 +58,20 @@ export function nextQuestion(state: PracticeState): PracticeState {
   return { ...state, index: state.index + 1 };
 }
 
-/** 正解数の集計。correctIndexes は問題ごとの正解番号。 */
+/** 現在の問題をスキップして次へ進む。解答済み・終了後は無視する。 */
+export function skipQuestion(state: PracticeState): PracticeState {
+  if (isFinished(state) || currentAnswer(state) !== null) return state;
+  const skipped = state.skipped.slice();
+  skipped[state.index] = true;
+  return { ...state, skipped, index: state.index + 1 };
+}
+
+/** スキップした問題の番号（0 始まり）の一覧 */
+export function skippedIndexes(state: PracticeState): number[] {
+  return state.skipped.flatMap((s, i) => (s ? [i] : []));
+}
+
+/** 集計。correctIndexes は問題ごとの正解番号。スキップは正誤に含めない。 */
 export function summarize(
   state: PracticeState,
   correctIndexes: number[],
@@ -54,7 +79,18 @@ export function summarize(
   const correct = correctIndexes.filter(
     (c, i) => state.answers[i] === c,
   ).length;
-  return { total: correctIndexes.length, correct };
+  return {
+    total: correctIndexes.length,
+    correct,
+    answered: answeredCount(state),
+    skipped: skippedIndexes(state).length,
+  };
+}
+
+/** 正答率（%）。解答した問題だけが分母。解答が 0 問なら null。 */
+export function accuracyPercent(summary: Summary): number | null {
+  if (summary.answered === 0) return null;
+  return Math.round((summary.correct / summary.answered) * 100);
 }
 
 /** 解答済みの問題数（進捗バー用） */
