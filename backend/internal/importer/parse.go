@@ -46,7 +46,11 @@ var (
 	reChoice   = regexp.MustCompile(`^[\s\x{3000}]*([アイウエオ])(?:[\s\x{3000}]+(.*))?$`)
 	reQuestion = regexp.MustCompile(`^[\s\x{3000}]*第[\s\x{3000}]*([０-９0-9]+)[\s\x{3000}]*問[\s\x{3000}]*$`)
 	reSub      = regexp.MustCompile(`^[\s\x{3000}]*[（(][\s\x{3000}]*設問[\s\x{3000}]*([０-９0-9]+)[\s\x{3000}]*[）)][\s\x{3000}]*(.*)$`)
-	reAnswer   = regexp.MustCompile(`(?:第[\s\x{3000}]*([0-9０-９]+)[\s\x{3000}]*問[\s\x{3000}]+)?(-|(?:設問)?[0-9０-９]+)[\s\x{3000}]+([^\s\x{3000}]+)[\s\x{3000}]+([0-9０-９]+)(?:[\s\x{3000}]|$)`)
+	// 正解表の1行。設問欄は「-」（全角のハイフン・長音・ダッシュも）・「設問N」・数字、または空（小問なし）。
+	// 設問欄が空のとき（「第8問　ウ　4」）は、「第N問」がある行だけを読む。
+	// 「設問N」の前に注記の記号が付いていてもよい。配点が「-」の行（正解が「－」の行）も読む。
+	reAnswer = regexp.MustCompile(`(?:第[\s\x{3000}]*([0-9０-９]+)[\s\x{3000}]*問[\s\x{3000}]+(?:(?:[^\s\x{3000}0-9０-９]{0,2}設問[\s\x{3000}]*)?([0-9０-９]+|[-－ー―])[\s\x{3000}]+)?|(?:[^\s\x{3000}0-9０-９]{0,2}設問[\s\x{3000}]*)?([0-9０-９]+|[-－ー―])[\s\x{3000}]+)([^\s\x{3000}]+)[\s\x{3000}]+([0-9０-９]+|[-－ー―])(?:[\s\x{3000}]|$)`)
+	reDash   = regexp.MustCompile(`^[-－ー―]$`)
 	reFigure   = regexp.MustCompile(`図|表|グラフ|下記の(?:資料|データ)`)
 
 	digits = strings.NewReplacer("０", "0", "１", "1", "２", "2", "３", "3", "４", "4",
@@ -228,6 +232,9 @@ func ParseQuestions(text string) []Question {
 func ParseAnswers(text string) []Answer {
 	var rows []Answer
 	last := map[int]int{}
+	// 右列の先頭が「設問N」で始まる（第N問がない）行は、左列の最後の問題の小問が表の折り返しで右列に続いたもの。
+	// 左列の最後の問題が決まるまで待つ。
+	var pending []Answer
 	for _, line := range strings.Split(text, "\n") {
 		if strings.Contains(line, "問題") && strings.Contains(line, "正解") {
 			continue
@@ -243,18 +250,32 @@ func ParseAnswers(text string) []Answer {
 			if utf8.RuneCountInString(line[:loc[0]]) >= 15 {
 				col = 1
 			}
-			if s := group(1); s != "" {
-				last[col] = toInt(s)
+			hasNum := group(1) != ""
+			if hasNum {
+				last[col] = toInt(group(1))
 			}
-			num, ok := last[col]
-			if !ok {
-				continue
-			}
+			sub := group(2) + group(3)
 			subNo := 0
-			if s := strings.ReplaceAll(group(2), "設問", ""); s != "-" {
-				subNo = toInt(s)
+			if !reDash.MatchString(sub) {
+				subNo = toInt(sub)
 			}
-			rows = append(rows, Answer{Number: num, SubNumber: subNo, Label: group(3), Points: toInt(group(4))})
+			label := group(4)
+			if reDash.MatchString(label) {
+				label = "-" // 正解が「－」（全員正解の可能性）
+			}
+			row := Answer{SubNumber: subNo, Label: label, Points: toInt(group(5))}
+			if num, ok := last[col]; ok {
+				row.Number = num
+				rows = append(rows, row)
+			} else if col == 1 && !hasNum && subNo > 0 {
+				pending = append(pending, row)
+			}
+		}
+	}
+	if n, ok := last[0]; ok {
+		for _, row := range pending {
+			row.Number = n
+			rows = append(rows, row)
 		}
 	}
 	sort.SliceStable(rows, func(i, j int) bool {

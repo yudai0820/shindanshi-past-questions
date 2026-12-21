@@ -85,6 +85,8 @@ func ValidateWithFigures(qs []Question, answers []Answer, figureChoices func(num
 		a, ok := amap[k]
 		if !ok {
 			reasons = append(reasons, "正解表に対応する行がない")
+		} else if a.Label == "-" {
+			reasons = append(reasons, "正解が「－」（全員正解の可能性）")
 		} else {
 			found := false
 			for _, c := range q.Choices {
