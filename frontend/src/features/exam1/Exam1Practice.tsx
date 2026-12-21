@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FreshOnVisit } from "@/components/FreshOnVisit";
@@ -15,18 +15,12 @@ import {
   initialState,
   isCorrect,
   isFinished,
-  isHorizontalDrag,
-  isNearThreshold,
-  limitedOffset,
   nextQuestion,
   previousQuestion,
   selectChoice,
   skipQuestion,
   skippedIndexes,
   summarize,
-  swipeAction,
-  swipeDirection,
-  type SwipeDirection,
 } from "./practice";
 import { saveAnswer } from "./api";
 import { questionTitle } from "./convert";
@@ -114,62 +108,6 @@ function PracticeBody({
   // スキップした問題は解答として送信しない（未解答のまま。学習履歴にも残さない）
   const skip = useCallback(() => setState((s) => skipQuestion(s)), []);
   const back = useCallback(() => setState((s) => previousQuestion(s)), []);
-
-  // 左右のスワイプ：左はスキップ（解答済みなら次へ）、右は戻る。タッチ操作だけが対象
-  const [dragX, setDragX] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const drag = useRef<{
-    id: number;
-    x: number;
-    y: number;
-    lock: "horizontal" | "vertical" | null;
-  } | null>(null);
-  const prefersReducedMotion = () =>
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const runSwipe = (direction: SwipeDirection) => {
-    const action = swipeAction(state, direction);
-    if (action === "back") back();
-    else if (action === "skip") skip();
-    else if (action === "next") next();
-  };
-  const endDrag = () => {
-    drag.current = null;
-    setDragging(false);
-    setDragX(0);
-  };
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (e.pointerType === "mouse") return;
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, lock: null };
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (!d || d.id !== e.pointerId || d.lock === "vertical") return;
-    const dx = e.clientX - d.x;
-    const dy = e.clientY - d.y;
-    if (d.lock === null) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
-      d.lock = isHorizontalDrag(dx, dy) ? "horizontal" : "vertical";
-      if (d.lock === "vertical") return;
-      setDragging(true);
-    }
-    if (!prefersReducedMotion()) setDragX(dx);
-  };
-  const onPointerUp = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (!d || d.id !== e.pointerId) return;
-    const direction =
-      d.lock === "horizontal"
-        ? swipeDirection(e.clientX - d.x, e.clientY - d.y)
-        : null;
-    endDrag();
-    if (direction) runSwipe(direction);
-  };
-  const dragDirection: SwipeDirection = dragX < 0 ? "left" : "right";
-  const dragOffsetPx = limitedOffset(
-    dragX,
-    swipeAction(state, dragDirection) !== "none",
-  );
 
   // PC：1〜4（5択の問題は 1〜5）で選択、Enter で次の問題へ
   useEffect(() => {
@@ -380,31 +318,7 @@ function PracticeBody({
               {answered ? "次へ ›" : "スキップ"}
             </Button>
           </div>
-          <div
-            className="relative flex flex-col gap-4"
-            style={{
-              touchAction: "pan-y",
-              transform: dragX
-                ? `translateX(${dragOffsetPx}px) rotate(${(dragOffsetPx / 48) * 2}deg)`
-                : undefined,
-              transition: dragging ? "none" : "transform 150ms ease-out",
-            }}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={endDrag}
-          >
-            {isNearThreshold(dragX) && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "pointer-events-none absolute -top-1 text-xs font-bold text-muted-foreground opacity-60",
-                  dragX < 0 ? "right-1" : "left-1",
-                )}
-              >
-                {dragX < 0 ? (answered ? "次へ" : "スキップ") : "戻る"}
-              </span>
-            )}
+          <div className="flex flex-col gap-4">
           <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
             <h1 className="text-sm font-bold text-primary">
               {questionTitle(question)}
