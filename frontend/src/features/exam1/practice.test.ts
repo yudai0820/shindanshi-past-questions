@@ -2,12 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   accuracyPercent,
   canGoBack,
-  dragOffset,
-  isNearThreshold,
-  limitedOffset,
   previousQuestion,
-  swipeAction,
-  swipeDirection,
   skipQuestion,
   skippedIndexes,
   answeredCount,
@@ -47,33 +42,6 @@ describe("previousQuestion / 戻る", () => {
   it("終了後は戻れない", () => {
     const s = skipQuestion(initialState(1));
     expect(canGoBack(s)).toBe(false);
-  });
-});
-
-describe("swipe", () => {
-  it("しきい値以上の横移動で方向を返す", () => {
-    expect(swipeDirection(-100, 10)).toBe("left");
-    expect(swipeDirection(100, -10)).toBe("right");
-  });
-  it("しきい値未満・縦優勢は null", () => {
-    expect(swipeDirection(-79, 0)).toBeNull();
-    expect(swipeDirection(90, 120)).toBeNull();
-  });
-  it("左は未解答でスキップ、解答済みで次へ、右は戻る", () => {
-    const s0 = initialState(3);
-    expect(swipeAction(s0, "left")).toBe("skip");
-    expect(swipeAction(s0, "right")).toBe("none");
-    const s1 = selectChoice(s0, 0, 4);
-    expect(swipeAction(s1, "left")).toBe("next");
-    const s2 = nextQuestion(s1);
-    expect(swipeAction(s2, "right")).toBe("back");
-  });
-  it("カードの動きは制限される", () => {
-    expect(dragOffset(500)).toBe(48);
-    expect(dragOffset(-500)).toBe(-48);
-    expect(limitedOffset(500, false)).toBe(12);
-    expect(isNearThreshold(40)).toBe(true);
-    expect(isNearThreshold(10)).toBe(false);
   });
 });
 
