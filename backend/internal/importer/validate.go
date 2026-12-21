@@ -10,7 +10,12 @@ type Valid struct {
 	Question
 	AnswerLabel string
 	Points      int
+	// AllCorrect は正解表の正解が「－」の問題（全員正解）。AnswerLabel は「-」。
+	AllCorrect bool
 }
+
+// AllCorrectLabel は、正解表の正解が「－」（全員正解）のときの正解の記号。
+const AllCorrectLabel = "-"
 
 // EmptyChoices は選択肢の本文が空（選択肢が図・グラフ）の選択肢を含むかを返す。
 func (q Question) EmptyChoices() bool {
@@ -85,9 +90,7 @@ func ValidateWithFigures(qs []Question, answers []Answer, figureChoices func(num
 		a, ok := amap[k]
 		if !ok {
 			reasons = append(reasons, "正解表に対応する行がない")
-		} else if a.Label == "-" {
-			reasons = append(reasons, "正解が「－」（全員正解の可能性）")
-		} else {
+		} else if a.Label != AllCorrectLabel {
 			found := false
 			for _, c := range q.Choices {
 				if c.Label == a.Label {
@@ -102,7 +105,7 @@ func ValidateWithFigures(qs []Question, answers []Answer, figureChoices func(num
 			res.Issues = append(res.Issues, Issue{q.Number, q.SubNumber, strings.Join(reasons, "、")})
 			continue
 		}
-		res.Valid = append(res.Valid, Valid{Question: q, AnswerLabel: a.Label, Points: a.Points})
+		res.Valid = append(res.Valid, Valid{Question: q, AnswerLabel: a.Label, Points: a.Points, AllCorrect: a.Label == AllCorrectLabel})
 	}
 	for _, a := range answers {
 		if !seen[key{a.Number, a.SubNumber}] {

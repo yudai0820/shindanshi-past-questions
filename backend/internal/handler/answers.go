@@ -104,7 +104,7 @@ func (h *handlers) postAnswer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "サーバーでエラーが発生しました")
 		return
 	}
-	correct := req.ChoiceLabel == key.AnswerLabel
+	correct := key.AllCorrect || req.ChoiceLabel == key.AnswerLabel
 	if err := h.store.SaveAnswer(ctx, ownerID, req.QuestionID, req.ChoiceLabel, correct); err != nil {
 		h.logger.Error("save answer failed", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal", "サーバーでエラーが発生しました")

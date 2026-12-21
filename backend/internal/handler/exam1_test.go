@@ -103,6 +103,7 @@ func TestListQuestions(t *testing.T) {
 			AnswerLabel: "オ", HasFigure: true, FigureCount: 2, Explanation: "【正解の理由】\n理由",
 		},
 		{ID: "q2", Number: 2, Body: "小問なし", Points: 3, Choices: []store.Choice{{Label: "ア", Body: "a"}}, AnswerLabel: "ア"},
+		{ID: "q3", Number: 3, Body: "全員正解", Choices: []store.Choice{{Label: "ア", Body: "a"}}, AnswerLabel: "-", AllCorrect: true},
 	}}
 	rec := get(t, s, "/api/subjects/3/years/2026/questions")
 	if rec.Code != http.StatusOK {
@@ -114,8 +115,11 @@ func TestListQuestions(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Questions) != 2 {
+	if len(got.Questions) != 3 {
 		t.Fatalf("got %d questions", len(got.Questions))
+	}
+	if got.Questions[0].AllCorrect || got.Questions[1].AllCorrect || !got.Questions[2].AllCorrect {
+		t.Errorf("all_correct = %v %v %v", got.Questions[0].AllCorrect, got.Questions[1].AllCorrect, got.Questions[2].AllCorrect)
 	}
 	q := got.Questions[0]
 	if q.SubNumber == nil || *q.SubNumber != 2 || len(q.Choices) != 5 || q.AnswerLabel != "オ" || !q.HasFigure || q.FigureCount != 2 {

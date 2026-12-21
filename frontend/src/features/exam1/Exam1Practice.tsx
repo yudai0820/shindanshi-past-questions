@@ -8,9 +8,11 @@ import { FreshOnVisit } from "@/components/FreshOnVisit";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import {
+  ALL_CORRECT_NOTICE,
   answeredCount,
   canGoBack,
   choiceFromKey,
+  correctAnswerText,
   currentAnswer,
   initialState,
   isCorrect,
@@ -253,6 +255,7 @@ function PracticeBody({
     } = summarize(
       state,
       questions.map((q) => q.correctIndex),
+      questions.map((q) => q.allCorrect),
     );
     const skippedList = skippedIndexes(state);
     return (
@@ -291,8 +294,7 @@ function PracticeBody({
                             {q.body}
                           </p>
                           <p className="text-sm">
-                            正解は <strong>{q.choices[q.correctIndex].label}</strong>{" "}
-                            です
+                            正解：<strong>{correctAnswerText(q)}</strong>
                           </p>
                           <p className="text-base leading-relaxed whitespace-pre-wrap text-muted-foreground">
                             {q.explanation || "解説は準備中です"}
@@ -320,7 +322,8 @@ function PracticeBody({
   }
 
   const answered = answer !== null;
-  const correct = answered && isCorrect(answer, question.correctIndex);
+  const correct =
+    answered && isCorrect(answer, question.correctIndex, question.allCorrect);
 
   return (
     <>
@@ -345,11 +348,9 @@ function PracticeBody({
               <span className="text-base font-bold">
                 {correct ? "正解" : "不正解"}
               </span>
-              {!correct && (
+              {(!correct || question.allCorrect) && (
                 <span className="text-sm text-foreground">
-                  正解は{" "}
-                  <strong>{question.choices[question.correctIndex].label}</strong>{" "}
-                  です
+                  正解：<strong>{correctAnswerText(question)}</strong>
                 </span>
               )}
             </div>
@@ -409,6 +410,14 @@ function PracticeBody({
             <h1 className="text-sm font-bold text-primary">
               {questionTitle(question)}
             </h1>
+            {question.allCorrect && (
+              <p
+                role="note"
+                className="rounded-lg bg-muted p-3 text-sm leading-relaxed text-muted-foreground"
+              >
+                {ALL_CORRECT_NOTICE}
+              </p>
+            )}
             {question.lead && (
               <p className="text-base leading-relaxed whitespace-pre-wrap">
                 {question.lead}
@@ -446,7 +455,9 @@ function PracticeBody({
           <ul className="flex flex-col gap-2">
             {question.choices.map((choice, i) => {
               const isSelected = answer === i;
-              const isAnswer = answered && i === question.correctIndex;
+              const isAnswer =
+                answered &&
+                (question.allCorrect ? isSelected : i === question.correctIndex);
               const isWrongPick = answered && isSelected && !isAnswer;
               const tag = isWrongPick
                 ? "あなたの解答"

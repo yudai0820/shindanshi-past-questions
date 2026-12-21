@@ -493,7 +493,7 @@ components:
           type: string
     Question:
       type: object
-      required: [id, number, sub_number, lead, body, points, choices, answer_label, has_figure, figure_count, explanation]
+      required: [id, number, sub_number, lead, body, points, choices, answer_label, has_figure, all_correct, figure_count, explanation]
       properties:
         id:
           type: string
@@ -518,7 +518,14 @@ components:
             $ref: "#/components/schemas/Choice"
         answer_label:
           type: string
-          description: 正解の記号。演習画面で解答直後に表示するため問題と一緒に返す
+          description: |
+            正解の記号。演習画面で解答直後に表示するため問題と一緒に返す。
+            all_correct が true の問題は「-」（正解の記号はない）
+        all_correct:
+          type: boolean
+          description: |
+            全員正解の問題か。試験の実施後に出題の不備で全員正解とされた問題で、どの選択肢を選んでも正解（POST /answers の isCorrect が true）。
+            画面には注意書きを出し、集計でも正解として数える
         has_figure:
           type: boolean
           description: 図表を含む可能性

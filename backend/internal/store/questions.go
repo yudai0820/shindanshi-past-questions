@@ -23,18 +23,20 @@ type ImportQuestion struct {
 	Points      int
 	AnswerLabel string
 	HasFigure   bool
+	AllCorrect  bool // 全員正解（すべての選択肢が正解）
 	Choices     []ImportChoice
 }
 
 const upsertQuestionSQL = `
-INSERT INTO questions (subject_id, year, number, sub_number, lead, body, points, answer_label, has_figure, source_url)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO questions (subject_id, year, number, sub_number, lead, body, points, answer_label, has_figure, all_correct, source_url)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 ON CONFLICT (subject_id, year, number, (COALESCE(sub_number, 0))) DO UPDATE SET
     lead = EXCLUDED.lead,
     body = EXCLUDED.body,
     points = EXCLUDED.points,
     answer_label = EXCLUDED.answer_label,
     has_figure = EXCLUDED.has_figure,
+    all_correct = EXCLUDED.all_correct,
     source_url = EXCLUDED.source_url,
     imported_at = now()
 RETURNING id`
@@ -62,7 +64,7 @@ func (s *Store) UpsertQuestions(ctx context.Context, subjectID, year int, source
 		}
 		var id string
 		err := tx.QueryRowContext(ctx, upsertQuestionSQL, subjectID, year, q.Number, sub,
-			q.Lead, q.Body, q.Points, q.AnswerLabel, q.HasFigure, sourceURL).Scan(&id)
+			q.Lead, q.Body, q.Points, q.AnswerLabel, q.HasFigure, q.AllCorrect, sourceURL).Scan(&id)
 		if err != nil {
 			return fmt.Errorf("store: upsert question %d-%d: %w", q.Number, q.SubNumber, err)
 		}

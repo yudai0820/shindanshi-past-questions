@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  ALL_CORRECT_NOTICE,
+  correctAnswerText,
   accuracyPercent,
   canGoBack,
   dragOffset,
@@ -123,6 +125,36 @@ describe("nextQuestion", () => {
     s = nextQuestion(selectChoice(s, 0, 4));
     expect(isFinished(s)).toBe(true);
     expect(nextQuestion(s)).toBe(s);
+  });
+});
+
+describe("全員正解の問題", () => {
+  it("どの選択肢でも正解になる", () => {
+    for (const c of [0, 1, 2, 3]) expect(isCorrect(c, 0, true)).toBe(true);
+    expect(isCorrect(1, 0, false)).toBe(false);
+  });
+
+  it("正解の表示は「すべての選択肢」か記号", () => {
+    const choices = [{ label: "ア" }, { label: "イ" }];
+    expect(correctAnswerText({ choices, correctIndex: 1, allCorrect: true })).toBe(
+      "すべての選択肢",
+    );
+    expect(correctAnswerText({ choices, correctIndex: 1, allCorrect: false })).toBe(
+      "イ",
+    );
+  });
+
+  it("集計では解答済みなら正解、スキップは含めない", () => {
+    let s = initialState(3);
+    s = selectChoice(s, 2, 4); // 全員正解の問題：どれを選んでも正解
+    s = nextQuestion(s);
+    s = selectChoice(s, 2, 4); // 通常の問題：不正解
+    s = nextQuestion(s);
+    s = skipQuestion(s); // 全員正解の問題でもスキップは正誤に含めない
+    const sum = summarize(s, [0, 1, 0], [true, false, true]);
+    expect(sum.correct).toBe(1);
+    expect(sum.answered).toBe(2);
+    expect(ALL_CORRECT_NOTICE).toContain("全員正解");
   });
 });
 

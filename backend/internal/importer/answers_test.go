@@ -1,9 +1,6 @@
 package importer
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func answerMap(text string) map[[2]int]Answer {
 	got := map[[2]int]Answer{}
@@ -57,7 +54,23 @@ func TestParseAnswersSubContinuesInRightColumn(t *testing.T) {
 func TestValidateAllCorrectAnswer(t *testing.T) {
 	good := []Choice{{"ア", "a"}, {"イ", "b"}, {"ウ", "c"}, {"エ", "d"}}
 	res := Validate([]Question{{Number: 1, Choices: good}}, []Answer{{1, 0, "-", 3}})
-	if len(res.Issues) != 1 || !strings.Contains(res.Issues[0].Reason, "全員正解の可能性") || strings.Contains(res.Issues[0].Reason, "行がない") {
-		t.Errorf("res = %+v", res)
+	if len(res.Issues) != 0 || len(res.Valid) != 1 {
+		t.Fatalf("res = %+v", res)
+	}
+	if v := res.Valid[0]; !v.AllCorrect || v.AnswerLabel != AllCorrectLabel {
+		t.Errorf("valid = %+v", v)
+	}
+}
+
+// 配点が「-」（0）でも NG にならず、配点 0 のまま取り込まれる
+func TestValidateAllCorrectWithZeroPoints(t *testing.T) {
+	good := []Choice{{"ア", "a"}, {"イ", "b"}, {"ウ", "c"}, {"エ", "d"}}
+	qs := []Question{{Number: 22, SubNumber: 1, Choices: good}, {Number: 22, SubNumber: 2, Choices: good}}
+	res := Validate(qs, []Answer{{22, 1, "-", 0}, {22, 2, "イ", 3}})
+	if len(res.Issues) != 0 || len(res.Valid) != 2 {
+		t.Fatalf("res = %+v", res)
+	}
+	if !res.Valid[0].AllCorrect || res.Valid[0].Points != 0 || res.Valid[1].AllCorrect {
+		t.Errorf("valid = %+v", res.Valid)
 	}
 }

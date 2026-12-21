@@ -38,6 +38,7 @@ type questionJSON struct {
 	Choices     []choiceJSON `json:"choices"`
 	AnswerLabel string       `json:"answer_label"`
 	HasFigure   bool         `json:"has_figure"`
+	AllCorrect  bool         `json:"all_correct"`
 	FigureCount int          `json:"figure_count"`
 	Explanation *string      `json:"explanation"`
 }
@@ -171,7 +172,7 @@ func toQuestionsJSON(questions []store.Question) []questionJSON {
 		}
 		out[i] = questionJSON{
 			ID: q.ID, Number: q.Number, SubNumber: q.SubNumber, Lead: q.Lead, Body: q.Body,
-			Points: q.Points, Choices: choices, AnswerLabel: q.AnswerLabel, HasFigure: q.HasFigure, FigureCount: q.FigureCount,
+			Points: q.Points, Choices: choices, AnswerLabel: q.AnswerLabel, HasFigure: q.HasFigure, AllCorrect: q.AllCorrect, FigureCount: q.FigureCount,
 			Explanation: expl,
 		}
 	}

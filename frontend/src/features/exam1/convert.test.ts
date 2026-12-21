@@ -61,6 +61,22 @@ describe("toQuestion", () => {
     }
   });
 
+  it("全員正解の問題は、正解の記号がなくてもエラーにならない", () => {
+    const q = toQuestion({
+      ...base,
+      choices: [{ label: "ア", body: "a" }, { label: "イ", body: "b" }],
+      answer_label: "-",
+      all_correct: true,
+    });
+    expect(q.allCorrect).toBe(true);
+    const normal = toQuestion({
+      ...base,
+      choices: [{ label: "ア", body: "a" }],
+      answer_label: "ア",
+    });
+    expect(normal.allCorrect).toBe(false);
+  });
+
   it("正解の記号が選択肢に無ければエラー", () => {
     expect(() =>
       toQuestion({

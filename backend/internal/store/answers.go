@@ -10,13 +10,14 @@ import (
 // QuestionKey は解答の検証に必要な、問題の正解と選択肢の記号。
 type QuestionKey struct {
 	AnswerLabel  string
+	AllCorrect   bool // 全員正解の問題はどの選択肢でも正解
 	ChoiceLabels []string
 }
 
 // GetQuestionKey は問題の正解と選択肢の記号を返す。問題がなければ ErrNotFound。
 func (s *Store) GetQuestionKey(ctx context.Context, questionID string) (QuestionKey, error) {
 	var key QuestionKey
-	err := s.db.QueryRowContext(ctx, `SELECT answer_label FROM questions WHERE id = $1`, questionID).Scan(&key.AnswerLabel)
+	err := s.db.QueryRowContext(ctx, `SELECT answer_label, all_correct FROM questions WHERE id = $1`, questionID).Scan(&key.AnswerLabel, &key.AllCorrect)
 	if errors.Is(err, sql.ErrNoRows) {
 		return QuestionKey{}, ErrNotFound
 	}

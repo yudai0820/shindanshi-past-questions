@@ -82,6 +82,40 @@ func TestRunImports(t *testing.T) {
 	}
 }
 
+// 正解が「－」・配点が「-」の問題は、全選択肢を正解・all_correct として配点 0 で取り込む
+func TestRunImportsAllCorrect(t *testing.T) {
+	fs, out := &fakeStore{}, &bytes.Buffer{}
+	d := newDeps(fs, out)
+	d.extract = func(_ context.Context, path string) (string, error) {
+		if path == "q.pdf" {
+			return fakeQ, nil
+		}
+		return "問題   設問   正解   配点\n第１問  -      －     -\n第２問  -      ア     3\n", nil
+	}
+	if err := run(context.Background(), baseArgs, d); err != nil {
+		t.Fatal(err)
+	}
+	if len(fs.qs) != 1 {
+		t.Fatalf("qs = %+v", fs.qs)
+	}
+	q := fs.qs[0]
+	if !q.AllCorrect || q.Points != 0 || len(q.Choices) != 4 {
+		t.Fatalf("q = %+v", q)
+	}
+	for _, c := range q.Choices {
+		if !c.IsCorrect {
+			t.Errorf("全選択肢が正解になっていない: %+v", q.Choices)
+		}
+	}
+	rep := out.String()
+	if !strings.Contains(rep, "全員正解として取り込み（1 件）: 第1問") || strings.Contains(rep, "NG 第1問") {
+		t.Errorf("レポート: %s", rep)
+	}
+	if strings.Contains(rep, "架空の本文") {
+		t.Errorf("レポートに本文が出ている: %s", rep)
+	}
+}
+
 func (f *fakeStore) ReplaceFigures(_ context.Context, _, _ int, figs []store.ImportFigure) error {
 	f.figs = figs
 	return nil

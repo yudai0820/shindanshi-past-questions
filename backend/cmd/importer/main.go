@@ -17,6 +17,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 
 	"github.com/yudai0820/shindanshi-past-questions/backend/internal/importer"
 	"github.com/yudai0820/shindanshi-past-questions/backend/internal/store"
@@ -199,10 +200,10 @@ func toImport(vs []importer.Valid) []store.ImportQuestion {
 	for _, v := range vs {
 		q := store.ImportQuestion{
 			Number: v.Number, SubNumber: v.SubNumber, Lead: v.Lead, Body: v.Body,
-			Points: v.Points, AnswerLabel: v.AnswerLabel, HasFigure: v.HasFigure() || v.EmptyChoices(),
+			Points: v.Points, AnswerLabel: v.AnswerLabel, HasFigure: v.HasFigure() || v.EmptyChoices(), AllCorrect: v.AllCorrect,
 		}
 		for _, c := range v.Choices {
-			q.Choices = append(q.Choices, store.ImportChoice{Label: c.Label, Body: c.Body, IsCorrect: c.Label == v.AnswerLabel})
+			q.Choices = append(q.Choices, store.ImportChoice{Label: c.Label, Body: c.Body, IsCorrect: v.AllCorrect || c.Label == v.AnswerLabel})
 		}
 		out = append(out, q)
 	}
@@ -214,12 +215,31 @@ func report(w io.Writer, subject string, year int, res importer.Result) {
 	fmt.Fprintf(w, "科目 %s / %d 年度\n", subject, year)
 	fmt.Fprintf(w, "読み取った問題（小問含む）: %d / 正解表の行: %d / 配点合計: %d\n", res.QuestionRows, res.AnswerRows, res.TotalPoints)
 	fmt.Fprintf(w, "検証 OK: %d / %d\n", len(res.Valid), res.QuestionRows)
+	if nums := allCorrectNumbers(res.Valid); len(nums) > 0 {
+		fmt.Fprintf(w, "全員正解として取り込み（%d 件）: %s\n", len(nums), strings.Join(nums, "、"))
+	}
 	for _, i := range res.Issues {
 		fmt.Fprintf(w, "NG 第%d問 %s: %s\n", i.Number, subLabel(i.SubNumber), i.Reason)
 	}
 	for _, i := range res.UnmatchedAnswers {
 		fmt.Fprintf(w, "照合 第%d問 %s: %s\n", i.Number, subLabel(i.SubNumber), i.Reason)
 	}
+}
+
+// allCorrectNumbers は全員正解の問題の番号（「第13問」「第22問 設問1」）を返す。本文は含めない。
+func allCorrectNumbers(vs []importer.Valid) []string {
+	var out []string
+	for _, v := range vs {
+		if !v.AllCorrect {
+			continue
+		}
+		if v.SubNumber == 0 {
+			out = append(out, fmt.Sprintf("第%d問", v.Number))
+		} else {
+			out = append(out, fmt.Sprintf("第%d問 %s", v.Number, subLabel(v.SubNumber)))
+		}
+	}
+	return out
 }
 
 func subLabel(n int) string {

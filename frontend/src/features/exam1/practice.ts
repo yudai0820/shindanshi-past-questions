@@ -33,8 +33,26 @@ export function currentAnswer(state: PracticeState): number | null {
   return state.answers[state.index] ?? null;
 }
 
-export function isCorrect(choice: number, correctIndex: number): boolean {
-  return choice === correctIndex;
+/** 全員正解の問題に出す注意書き */
+export const ALL_CORRECT_NOTICE =
+  "この問題は、試験の実施後に全員正解（どの選択肢を選んでも正解）とされました。";
+
+/** 全員正解の問題は、どの選択肢を選んでも正解。それ以外は正解の番号と同じ選択肢だけが正解。 */
+export function isCorrect(
+  choice: number,
+  correctIndex: number,
+  allCorrect = false,
+): boolean {
+  return allCorrect || choice === correctIndex;
+}
+
+/** 解答後に表示する正解。全員正解の問題は「すべての選択肢」、それ以外は記号。 */
+export function correctAnswerText(q: {
+  choices: { label: string }[];
+  correctIndex: number;
+  allCorrect: boolean;
+}): string {
+  return q.allCorrect ? "すべての選択肢" : q.choices[q.correctIndex].label;
 }
 
 /** 選択肢を選ぶ。解答済み・終了後・範囲外の選択は無視する。 */
@@ -137,14 +155,19 @@ export function skippedIndexes(state: PracticeState): number[] {
   return state.skipped.flatMap((s, i) => (s ? [i] : []));
 }
 
-/** 集計。correctIndexes は問題ごとの正解番号。スキップは正誤に含めない。 */
+/**
+ * 集計。correctIndexes は問題ごとの正解番号。スキップは正誤に含めない。
+ * allCorrect は問題ごとの全員正解フラグ（省略時はすべて false）で、true の問題は解答済みなら正解として数える。
+ */
 export function summarize(
   state: PracticeState,
   correctIndexes: number[],
+  allCorrect: boolean[] = [],
 ): Summary {
-  const correct = correctIndexes.filter(
-    (c, i) => state.answers[i] === c,
-  ).length;
+  const correct = correctIndexes.filter((c, i) => {
+    const a = state.answers[i];
+    return a !== null && isCorrect(a, c, allCorrect[i] ?? false);
+  }).length;
   return {
     total: correctIndexes.length,
     correct,
