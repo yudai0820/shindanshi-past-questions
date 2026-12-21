@@ -141,7 +141,7 @@ func run(ctx context.Context, args []string, d deps) error {
 			if figs, st, err = renderFigures(ctx, d, *qpdf, targets, regions, pages, filled); err != nil {
 				return fmt.Errorf("図表の画像の作成: %w", err)
 			}
-			fmt.Fprintf(d.out, "図の切り出し: 図・表の部分だけ %d 問 / 範囲全体のまま %d 問\n", st.Cropped, st.Whole)
+			fmt.Fprintf(d.out, "図の切り出し（科目 %s）: 図・表の部分だけ %d 問（図 %d 個） / 小さすぎて捨てた描画 %d 個 / 範囲全体にフォールバック %d 問\n", *subject, st.Cropped, st.Figures, st.Dropped, st.Whole)
 		}
 		n := 0
 		for _, t := range targets {

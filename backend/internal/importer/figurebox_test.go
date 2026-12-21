@@ -27,7 +27,7 @@ func TestFigureBoxesTwoFigures(t *testing.T) {
 		ln("本文の長い行", 60, 540, 318, 330), // 図の直下の本文（幅が広い）
 		ln("次の本文", 60, 300, 450, 465),   // 図から遠い
 	}
-	got := FigureBoxes(testRegion(), ink, lines, false)
+	got, _ := FigureBoxes(testRegion(), ink, lines, false, testContent())
 	if len(got) != 2 {
 		t.Fatalf("図の数 = %d, got %+v", len(got), got)
 	}
@@ -45,10 +45,10 @@ func TestFigureBoxesTwoFigures(t *testing.T) {
 }
 
 func TestFigureBoxesNone(t *testing.T) {
-	if got := FigureBoxes(testRegion(), []Rect{{60, 540, 400, 401}, {10, 12, 10, 12}}, nil, false); got != nil {
+	if got, _ := FigureBoxes(testRegion(), []Rect{{60, 540, 400, 401}, {10, 12, 10, 12}}, nil, false, testContent()); got != nil {
 		t.Errorf("図がないのに範囲がある: %+v", got)
 	}
-	if got := FigureBoxes(testRegion(), nil, nil, true); got != nil {
+	if got, _ := FigureBoxes(testRegion(), nil, nil, true, testContent()); got != nil {
 		t.Errorf("描画がないのに範囲がある: %+v", got)
 	}
 }
@@ -60,7 +60,7 @@ func TestFigureBoxesChoiceFigure(t *testing.T) {
 		ln("ウ", 70, 80, 390, 402), ln("エ", 320, 330, 390, 402),
 		ln("問題文", 60, 540, 120, 135),
 	}
-	got := FigureBoxes(testRegion(), ink, lines, true)
+	got, _ := FigureBoxes(testRegion(), ink, lines, true, testContent())
 	if len(got) != 1 {
 		t.Fatalf("選択肢の図は1つにまとめる: %+v", got)
 	}
@@ -72,9 +72,81 @@ func TestFigureBoxesChoiceFigure(t *testing.T) {
 
 func TestFigureBoxesClampedToRegion(t *testing.T) {
 	r := testRegion()
-	got := FigureBoxes(r, []Rect{{51, 200, 101, 160}}, nil, false)
+	got, _ := FigureBoxes(r, []Rect{{51, 200, 101, 160}}, nil, false, testContent())
 	if len(got) != 1 || got[0].Left < r.Left || got[0].Top < r.Top {
 		t.Errorf("範囲の外に出ている: %+v", got)
+	}
+}
+
+// 本文の範囲（ページ番号・フッターを除く）。testRegion の下端より少し上
+func testContent() Rect { return Rect{50, 550, 100, 690} }
+
+// ページ番号の囲み（本文の外）と、小さな囲み（本文の中）は図にしない。図がなければ nil（範囲全体にフォールバック）
+func TestFigureBoxesPageNumberBox(t *testing.T) {
+	ink := []Rect{
+		{280, 322, 693, 715}, // 本文の外：ページ番号の囲み
+		{270, 334, 300, 329}, // 本文の中の小さな囲み（64×29pt）。中に番号の行がある
+	}
+	lines := []Line{ln("12", 295, 310, 305, 320)}
+	got, dropped := FigureBoxes(testRegion(), ink, lines, false, testContent())
+	if got != nil {
+		t.Errorf("小さな囲みが図になった: %+v", got)
+	}
+	if dropped != 2 {
+		t.Errorf("捨てた数 = %d, want 2", dropped)
+	}
+}
+
+// 本物の図と、ページ番号の囲みが同じ範囲にあっても、図だけが残る
+func TestFigureBoxesDropsSmallBesideFigure(t *testing.T) {
+	ink := []Rect{{100, 400, 200, 400}, {280, 322, 693, 715}}
+	got, dropped := FigureBoxes(testRegion(), ink, nil, false, testContent())
+	if len(got) != 1 || got[0].Bottom > 410 || dropped != 1 {
+		t.Errorf("got %+v, dropped %d", got, dropped)
+	}
+}
+
+// 罫線つきの表：罫線が行の文字で切れて縦線の断片だけになり、行の幅も広くても、表の外枠が1つの範囲になる
+func TestFigureBoxesRuledTable(t *testing.T) {
+	ink := []Rect{{100, 101, 200, 260}, {539, 540, 200, 260}} // 左右の罫線だけ（行の文字で上下の罫線は切れた）
+	lines := []Line{
+		ln("項目名数値数値数値数値", 103, 537, 205, 218), // 幅 434pt > 範囲の幅の8割（400pt）
+		ln("合計の行合計の行合計", 103, 537, 235, 248),
+		ln("本文の長い行", 60, 540, 275, 290), // 表の下の本文（罫線に挟まれていない）
+	}
+	got, _ := FigureBoxes(testRegion(), ink, lines, false, testContent())
+	if len(got) != 1 {
+		t.Fatalf("表の数 = %d: %+v", len(got), got)
+	}
+	g := got[0]
+	if g.Left > 101 || g.Right < 539 || g.Top > 205 || g.Bottom < 260 || g.Bottom >= 275 {
+		t.Errorf("表の範囲 = %+v", g)
+	}
+}
+
+// 文字が多い図：図の枠に重なる幅の広い行（枠線をまたぐ行）は本文にせず図に含める。枠の外の本文は含めない
+func TestFigureBoxesTextHeavyFigure(t *testing.T) {
+	ink := []Rect{{60, 540, 200, 300}}
+	lines := []Line{
+		ln("横軸のラベルが長い行横軸のラベルが長い行", 70, 530, 285, 310), // 下の枠線をまたぐ（幅 460pt）
+		ln("図の中の長い説明文", 70, 530, 220, 235),
+		ln("図の下の本文の行", 60, 540, 330, 345),
+	}
+	got, _ := FigureBoxes(testRegion(), ink, lines, false, testContent())
+	if len(got) != 1 {
+		t.Fatalf("図の数 = %d: %+v", len(got), got)
+	}
+	if g := got[0]; g.Bottom < 310 || g.Bottom >= 330 || g.Top > 200 {
+		t.Errorf("図の範囲 = %+v", g)
+	}
+}
+
+// 描画のかけら（小さな点）が、近くの本文の行を図に引き込まない
+func TestFigureBoxesSpeckDoesNotPullBody(t *testing.T) {
+	ink := []Rect{{300, 303, 148, 150}}
+	lines := []Line{ln("本文の長い行", 60, 540, 140, 155)}
+	if got, _ := FigureBoxes(testRegion(), ink, lines, false, testContent()); got != nil {
+		t.Errorf("かけらが図になった: %+v", got)
 	}
 }
 

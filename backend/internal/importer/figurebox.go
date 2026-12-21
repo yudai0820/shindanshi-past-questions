@@ -20,12 +20,13 @@ const (
 	textGap    = 4.0  // この距離以内の文字の行は図の一部とみなす（pt）
 	minFigW    = 20.0 // これより小さい描画のまとまりは図にしない（罫線・飾りなど、pt）
 	minFigH    = 12.0
-	figPad     = 3.0 // 図の範囲に足す余白（pt）
-	wideLine   = 0.8 // 範囲の幅のこの割合を超える行は本文とみなす
-	maskPad    = 2.0 // 文字の行の外側でも文字の縁として無視する幅（pt）
-	inkCellPx  = 4   // 画素をまとめるセルの大きさ
-	inkCellMin = 3   // セルを描画ありとみなす、暗い画素の数
-	inkLuma    = 160 // これより暗い画素を描画とみなす（0〜255）
+	minFigSide = 96.0 // 幅・高さの両方がこれ未満（150dpi で 200px 未満）のかたまりは図にしない（pt）
+	figPad     = 3.0  // 図の範囲に足す余白（pt）
+	wideLine   = 0.8  // 範囲の幅のこの割合を超える行は本文とみなす
+	maskPad    = 2.0  // 文字の行の外側でも文字の縁として無視する幅（pt）
+	inkCellPx  = 4    // 画素をまとめるセルの大きさ
+	inkCellMin = 3    // セルを描画ありとみなす、暗い画素の数
+	inkLuma    = 160  // これより暗い画素を描画とみなす（0〜255）
 )
 
 func (a Rect) near(b Rect, g float64) bool {
@@ -55,24 +56,50 @@ func mergeNear(rs []Rect, g float64) []Rect {
 	return rs
 }
 
+// ContentRect は、ページ番号・フッターなどを除いた本文の範囲を返す。
+func ContentRect(p Page) (Rect, bool) {
+	l, r, t, b, ok := contentBounds(p)
+	return Rect{l, r, t, b}, ok
+}
+
+// framed は、幅の広い行 lr が、左右の端のそれぞれに近い描画（罫線の縦線など）に挟まれているかを返す。
+// 罫線つきの表の行は、罫線が行で切れて別々の描画になるので、この形のときは表の一部とみなす。
+func framed(lr Rect, boxes []Rect) bool {
+	var left, right bool
+	for _, b := range boxes {
+		if b.Bottom-b.Top < minFigH || !b.near(lr, textGap) {
+			continue
+		}
+		left = left || b.Left <= lr.Left+textGap
+		right = right || b.Right >= lr.Right-textGap
+	}
+	return left && right
+}
+
 // FigureBoxes は、問題の1ページ分の範囲 r の中で、図・表の範囲を上から順に返す。
-// ink は文字以外の描画の矩形、lines は範囲のページの行。
+// ink は文字以外の描画の矩形、lines は範囲のページの行、content はページの本文の範囲。
+// content の外（ページ番号・フッター・ヘッダー）の描画と、小さすぎるかたまりは図にしない。捨てた数を2つ目に返す。
 // choiceFigure が true（選択肢が図の問題）のときは、選択肢の記号（ア〜）も含め、すべてを1つの範囲にする。
 // 図が見つからなければ nil を返す（呼び出し側が範囲全体にする）。
-func FigureBoxes(r Region, ink []Rect, lines []Line, choiceFigure bool) []Region {
+func FigureBoxes(r Region, ink []Rect, lines []Line, choiceFigure bool, content Rect) ([]Region, int) {
+	dropped := 0
 	var boxes []Rect
 	for _, b := range mergeNear(ink, inkGap) {
-		if b.Right-b.Left >= minFigW && b.Bottom-b.Top >= minFigH {
-			boxes = append(boxes, b)
+		cx, cy := (b.Left+b.Right)/2, (b.Top+b.Bottom)/2
+		if cx < content.Left-figPad || cx > content.Right+figPad || cy < content.Top-figPad || cy > content.Bottom+figPad {
+			dropped++ // ページ番号・フッター・ヘッダー
+			continue
 		}
+		boxes = append(boxes, b)
 	}
 	if len(boxes) == 0 {
-		return nil
+		return nil, dropped
 	}
 
 	width := r.Right - r.Left
 	inRange := func(l Line) bool { return l.YMax > r.Top && l.YMin < r.Bottom && l.Text != "" }
-	// 図の中や近くの文字（軸のラベル・凡例・表の中身・図のタイトル）を取り込む
+	// 図の中や近くの文字（軸のラベル・凡例・表の中身・図のタイトル）を取り込む。
+	// 小さな描画（罫線の切れ端）も、ここで文字と一緒になって表の範囲になる
 	for changed := true; changed; {
 		changed = false
 		for bi := range boxes {
@@ -85,7 +112,7 @@ func FigureBoxes(r Region, ink []Rect, lines []Line, choiceFigure bool) []Region
 					continue // 遠い行と、すでに範囲の中にある行
 				}
 				inside := l.YMin >= boxes[bi].Top && l.YMax <= boxes[bi].Bottom
-				if l.XMax-l.XMin > width*wideLine && !inside {
+				if l.XMax-l.XMin > width*wideLine && !inside && !framed(lr, boxes) {
 					continue // 本文の行
 				}
 				boxes[bi] = boxes[bi].union(lr)
@@ -95,6 +122,19 @@ func FigureBoxes(r Region, ink []Rect, lines []Line, choiceFigure bool) []Region
 		if m := mergeNear(boxes, 0); len(m) != len(boxes) {
 			boxes, changed = m, true
 		}
+	}
+
+	var kept []Rect
+	for _, b := range boxes {
+		if b.Right-b.Left < minFigW || b.Bottom-b.Top < minFigH {
+			dropped++ // 罫線・飾りなど
+			continue
+		}
+		kept = append(kept, b)
+	}
+	boxes = kept
+	if len(boxes) == 0 {
+		return nil, dropped
 	}
 
 	if choiceFigure {
@@ -110,6 +150,19 @@ func FigureBoxes(r Region, ink []Rect, lines []Line, choiceFigure bool) []Region
 		boxes = []Rect{all}
 	}
 
+	kept = nil
+	for _, b := range boxes {
+		if b.Right-b.Left < minFigSide && b.Bottom-b.Top < minFigSide {
+			dropped++ // 小さすぎるかたまり（ページ番号の囲みなど）
+			continue
+		}
+		kept = append(kept, b)
+	}
+	boxes = kept
+	if len(boxes) == 0 {
+		return nil, dropped
+	}
+
 	sort.SliceStable(boxes, func(i, j int) bool { return boxes[i].Top < boxes[j].Top })
 	out := make([]Region, 0, len(boxes))
 	for _, b := range boxes {
@@ -119,7 +172,7 @@ func FigureBoxes(r Region, ink []Rect, lines []Line, choiceFigure bool) []Region
 			Top: max(b.Top-figPad, r.Top), Bottom: min(b.Bottom+figPad, r.Bottom),
 		})
 	}
-	return out
+	return out, dropped
 }
 
 // InkRects は、範囲 r を dpi で描いた画像から、文字の行の外にある描画（線・図形・画像）の矩形を求める。

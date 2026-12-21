@@ -41,11 +41,16 @@ func pdftoppm(ctx context.Context, pdfPath string, r importer.Region) ([]byte, e
 }
 
 // cropFigures は、問題の範囲ごとに、図・表の部分だけの範囲を求める。
-// 図を求められなかったら（描画がない・画像を読めない）nil を返す。
-func cropFigures(ctx context.Context, d deps, pdfPath string, regs []importer.Region, pages []importer.Page, choiceFigure bool) []importer.Region {
+// 図を求められなかったら（描画がない・画像を読めない）nil を返す。捨てた描画の数も返す。
+func cropFigures(ctx context.Context, d deps, pdfPath string, regs []importer.Region, pages []importer.Page, choiceFigure bool) ([]importer.Region, int) {
 	var out []importer.Region
+	dropped := 0
 	for _, r := range regs {
 		if r.Page < 1 || r.Page > len(pages) {
+			continue
+		}
+		content, ok := importer.ContentRect(pages[r.Page-1])
+		if !ok {
 			continue
 		}
 		b, err := d.render(ctx, pdfPath, r)
@@ -57,13 +62,16 @@ func cropFigures(ctx context.Context, d deps, pdfPath string, regs []importer.Re
 			continue
 		}
 		lines := pages[r.Page-1].Lines
-		out = append(out, importer.FigureBoxes(r, importer.InkRects(img, r, figureDPI, lines), lines, choiceFigure)...)
+		boxes, n := importer.FigureBoxes(r, importer.InkRects(img, r, figureDPI, lines), lines, choiceFigure, content)
+		out = append(out, boxes...)
+		dropped += n
 	}
-	return out
+	return out, dropped
 }
 
-// figureStats は図の切り出しの結果の問題数。
-type figureStats struct{ Cropped, Whole int }
+// figureStats は図の切り出しの結果の件数。
+// Cropped は図・表の部分だけにした問題、Whole は範囲全体のままの問題、Figures は切り出した図の数、Dropped は捨てた描画の数。
+type figureStats struct{ Cropped, Whole, Figures, Dropped int }
 
 // renderFigures は図表が必要な問題の図・表の部分を画像にする。
 // 図の位置を求められなかった問題は、問題の範囲全体を画像にする。
@@ -72,9 +80,11 @@ func renderFigures(ctx context.Context, d deps, pdfPath string, targets []import
 	var st figureStats
 	for _, k := range targets {
 		f := store.ImportFigure{Number: k.Number, SubNumber: k.Sub}
-		regs := cropFigures(ctx, d, pdfPath, regions[k], pages, choiceFigure[k])
+		regs, dropped := cropFigures(ctx, d, pdfPath, regions[k], pages, choiceFigure[k])
+		st.Dropped += dropped
 		if len(regs) > 0 {
 			st.Cropped++
+			st.Figures += len(regs)
 		} else {
 			regs = regions[k]
 			st.Whole++
