@@ -40,6 +40,8 @@ type Question struct {
 	Choices     []Choice
 	AnswerLabel string
 	HasFigure   bool
+	// AllCorrect は全員正解の問題（どの選択肢を選んでも正解）。AnswerLabel は「-」。
+	AllCorrect bool
 	// FigureCount は問題 PDF から切り出した画像の枚数。
 	FigureCount int
 	// Explanation は AI が作成した解説。未作成は空文字。
@@ -99,7 +101,7 @@ func (s *Store) ListYears(ctx context.Context, subjectID int) ([]YearSummary, er
 // ListQuestions は科目・年度の問題を番号・小問の順に返す。問題がなければ ErrNotFound。
 func (s *Store) ListQuestions(ctx context.Context, subjectID, year int) ([]Question, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT q.id, q.number, q.sub_number, q.lead, q.body, q.points, q.answer_label, q.has_figure, q.explanation,
+SELECT q.id, q.number, q.sub_number, q.lead, q.body, q.points, q.answer_label, q.has_figure, q.all_correct, q.explanation,
        (SELECT COUNT(*) FROM question_figures f WHERE f.question_id = q.id),
        c.label, c.body
 FROM questions q
@@ -132,7 +134,7 @@ func scanQuestions(rows *sql.Rows) ([]Question, error) {
 			expl       sql.NullString
 			label, txt sql.NullString
 		)
-		if err := rows.Scan(&q.ID, &q.Number, &sub, &q.Lead, &q.Body, &q.Points, &q.AnswerLabel, &q.HasFigure, &expl, &q.FigureCount, &label, &txt); err != nil {
+		if err := rows.Scan(&q.ID, &q.Number, &sub, &q.Lead, &q.Body, &q.Points, &q.AnswerLabel, &q.HasFigure, &q.AllCorrect, &expl, &q.FigureCount, &label, &txt); err != nil {
 			return nil, fmt.Errorf("store: scan question: %w", err)
 		}
 		if n := len(questions); n == 0 || questions[n-1].ID != q.ID {

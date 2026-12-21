@@ -13,6 +13,7 @@ export type ApiQuestion = {
   choices: { label: string; body: string }[];
   answer_label: string;
   has_figure: boolean;
+  all_correct?: boolean;
   figure_count?: number;
   explanation?: string | null;
 };
@@ -49,9 +50,14 @@ export function figureUrls(questionId: string, count: number): string[] {
   );
 }
 
-/** 正解の記号が選択肢に無いデータは壊れているとみなし、エラーにする。 */
+/**
+ * 正解の記号が選択肢に無いデータは壊れているとみなし、エラーにする。
+ * 全員正解の問題は正解の記号がない（all_correct が true）ので、記号の検査をしない。
+ */
 export function toQuestion(q: ApiQuestion): Question {
-  const correctIndex = q.choices.findIndex((c) => c.label === q.answer_label);
+  const allCorrect = q.all_correct === true;
+  const found = q.choices.findIndex((c) => c.label === q.answer_label);
+  const correctIndex = allCorrect ? 0 : found;
   if (correctIndex < 0) {
     throw new Error("正解の記号が選択肢にありません");
   }
@@ -64,6 +70,7 @@ export function toQuestion(q: ApiQuestion): Question {
     points: q.points,
     choices: q.choices,
     correctIndex,
+    allCorrect,
     hasFigure: q.has_figure,
     figureUrls: figureUrls(q.id, q.figure_count ?? 0),
     explanation: q.explanation ? q.explanation : null,

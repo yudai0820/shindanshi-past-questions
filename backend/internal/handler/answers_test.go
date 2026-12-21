@@ -51,6 +51,21 @@ func TestPostAnswerIssuesGuestCookie(t *testing.T) {
 	}
 }
 
+// 全員正解の問題は、どの選択肢を選んでも正解になる
+func TestPostAnswerAllCorrect(t *testing.T) {
+	key := store.QuestionKey{AnswerLabel: "-", AllCorrect: true, ChoiceLabels: []string{"ア", "イ", "ウ", "エ"}}
+	for _, label := range key.ChoiceLabels {
+		var saved []savedAnswer
+		rec := postAnswer(fakeStore{key: key, saved: &saved}, `{"questionId":"`+qid+`","choiceLabel":"`+label+`"}`, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d body=%s", rec.Code, rec.Body)
+		}
+		if len(saved) != 1 || !saved[0].correct || !strings.Contains(rec.Body.String(), `"isCorrect":true`) {
+			t.Errorf("%s: saved = %+v body=%s", label, saved, rec.Body)
+		}
+	}
+}
+
 func TestPostAnswerReusesGuestCookie(t *testing.T) {
 	var saved []savedAnswer
 	rec := postAnswer(fakeStore{key: testKey(), saved: &saved},

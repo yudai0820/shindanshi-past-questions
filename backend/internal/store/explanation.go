@@ -24,6 +24,7 @@ SELECT q.id, q.year, q.number, COALESCE(q.sub_number, 0), q.lead, q.body, q.answ
 FROM questions q
 JOIN choices c ON c.question_id = q.id
 WHERE q.explanation IS NULL
+  AND NOT q.all_correct
   AND ($1 = 0 OR q.subject_id = $1)
   AND ($2 = 0 OR q.year = $2)
 ORDER BY q.subject_id, q.year, q.number, COALESCE(q.sub_number, 0), q.id,

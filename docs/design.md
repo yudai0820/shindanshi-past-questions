@@ -305,7 +305,7 @@ flowchart LR
 問題 PDF・正解 PDF をダウンロード（GitHub Actions。問題は「試験問題」のページ、正解はその年度の「正解と配点」のページ `contents/010_c_/010_c_{r07|h30}_shiken/{R07|H30}_1ji_shiken_kaitou.html` から、科目名を手がかりにリンクを取る：`tools/import/answer_links.py`。正解の訂正があった科目は訂正後の PDF（例：`2021g_teisei.pdf`）を使い、訂正のお知らせ・試験案内の PDF は除く）
   → pdftotext -layout でテキスト化
   → 問題（第N問・設問N）・本文・選択肢（ア〜オ）と、正解表（問題・設問・正解・配点）を読み取る
-  → 正解表は、設問欄が空・全角の「－」の行を小問なしとして読み、右列の先頭が「設問N」の行は左列の最後の問題の小問として読む。正解が「－」の行（全員正解の可能性）は取り込まず、理由「正解が「－」（全員正解の可能性）」をログに出す（扱いはオーナーが判断する）
+  → 正解表は、設問欄が空・全角の「－」の行を小問なしとして読み、右列の先頭が「設問N」の行は左列の最後の問題の小問として読む。正解が「－」の行は全員正解（出題の不備で、どの選択肢を選んでも正解）として取り込む（オーナー決定、#132）。すべての選択肢の `is_correct` と `questions.all_correct` を TRUE にし、`answer_label` は「-」にする。配点が「-」の行は配点 0 で取り込む。ログには件数と問題番号だけを出す（例：「全員正解として取り込み（1 件）: 第13問」）。全員正解の問題は AI の解説を作らない
   → 検証（選択肢が4〜5個でアから連番、正解の記号が選択肢にある、本文が空でない、正解表に行がある）
   → 検証に通った問題だけを DB に投入（科目・年度単位のトランザクション、再実行しても重複しない）
 ```
@@ -415,6 +415,7 @@ erDiagram
     text body
     text answer_label
     boolean has_figure
+    boolean all_correct
     text source_url
     text explanation
     text explanation_model
@@ -483,7 +484,7 @@ erDiagram
 - `cases.body` は与件文、`cases.intent` は公式の「出題の趣旨」
 - `cases`・`case_questions`・`essay_answers`・`scorings` はマイグレーション `000004` で作成済み（事例データの投入は別 Issue）。`scorings.prompt_version` は採点プロンプトのバージョン。`essay_answers (owner_id, submitted_at)` のインデックスで1日の回数を数える
 - `scorings.feedback` は観点別評価・講評・改善のヒント（JSON）。`model` と `prompt_version` で「どのモデル・どの採点基準で採点したか」を残す
-- 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`explanation`・`explanation_model`・`explanation_reviewed` はマイグレーション `000005` で追加済み（問題一覧 API が `explanation` を返す）。図表の画像は `question_figures` テーブル（マイグレーション `000006`、RLS 有効）に保存する（問題の取得結果の `figure_count`）。`topic_id`・`level`・`image_path`・`all_correct` は後続で追加する（`image_path` は `question_figures` で置き換えたため作らない）
+- 1次の `questions`・`choices` はマイグレーション `000002` で作成済み（`lead`：小問に共通の本文、`answer_label`：正解の記号、`has_figure`：図表を含む可能性、`source_url`：取り込み元の PDF）。`explanation`・`explanation_model`・`explanation_reviewed` はマイグレーション `000005` で追加済み（問題一覧 API が `explanation` を返す）。図表の画像は `question_figures` テーブル（マイグレーション `000006`、RLS 有効）に保存する（問題の取得結果の `figure_count`）。`all_correct`（全員正解の問題。`BOOLEAN NOT NULL DEFAULT FALSE`）はマイグレーション `000007` で追加済み（問題一覧 API が `all_correct` を返す。解答の送信は全員正解の問題ならどの選択肢でも `isCorrect` が true）。`topic_id`・`level`・`image_path` は後続で追加する（`image_path` は `question_figures` で置き換えたため作らない）
 - 1次の `answers` はマイグレーション `000003` で作成済み（`choice_label`：選んだ選択肢の記号、`is_correct`：保存時に DB の正解で判定した結果。`owner_id, answered_at` にインデックス、RLS 有効）。ゲストID は Cookie `guest_id`（UUID、HttpOnly・Secure・SameSite=Lax、1年）で、`POST /api/answers` の初回呼び出しで発行する
 - 1次の問題データは公式サイトの PDF から取り込みツールで投入する（→ 4.9）。リポジトリには置かない。2次の事例データの扱いは別途決める
 
@@ -694,6 +695,7 @@ claude/issue-12-… または feature/12-xxx ──PR──▶ main ──自動
 | 2026-12-07 | 難易度（練習→本番）と分野（大分類→中分類、名称はシラバス準拠）で出題する要件を追加（#24）。練習問題は AI 作成＋確認を暫定案とし、実装時期は未定 |
 | 2026-12-07 | 構成・ルール・要件・データ設計・API・運用に影響する変更では、同じ PR で README.md・CLAUDE.md・docs/design.md も更新する |
 | 2026-12-16 | Vercel の関数リージョンを `vercel.json` の `regions: ["hnd1"]`（東京）で指定する。未指定だと既定の米国東部（iad1）で動き、東京の Supabase と往復していた（#37） |
+| 2026-12-21 | 正解表の正解が「－」の問題（注記つきの11問）は、全員正解として取り込み、演習画面に注意書きを出す（#132、オーナー決定）。`questions.all_correct` を追加。集計・正答率でも正解として数える |
 | 2026-12-21 | 1次の演習に「戻る」と左右スワイプ・矢印キーでの戻る／スキップを追加（#121）。 |
 | 2026-12-21 | 1次の演習の左右スワイプでのスキップ・戻るを廃止（#133）。操作しづらかったため。ボタンと矢印キーは残す |
 | 2026-12-20 | 1次の演習に問題のスキップを追加（#98）。スキップは解答の送信 API に送らず未解答として扱い、結果画面で数を表示して解説を見直せる |

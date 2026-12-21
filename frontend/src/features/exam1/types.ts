@@ -18,6 +18,8 @@ export type Question = {
   choices: Choice[];
   /** 正解の選択肢の番号（0 始まり） */
   correctIndex: number;
+  /** 全員正解の問題（どの選択肢を選んでも正解）。このとき correctIndex は使わない */
+  allCorrect: boolean;
   /** 図表を含む可能性 */
   hasFigure: boolean;
   /** 問題の PDF から切り出した画像の URL（本文の下に順に表示する。なければ空） */
