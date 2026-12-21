@@ -34,7 +34,8 @@ export function AppHeader() {
   const [loginNoticeOpen, setLoginNoticeOpen] = useState(false);
   const loginNotice = comingSoonNotice(LOGIN_ITEM);
   return (
-    <header className="border-b border-border bg-card">
+    // スマホでスクロールしてもメニュー・ログインに届くよう、ヘッダーは上部に固定する
+    <header className="sticky top-0 z-40 border-b border-border bg-card">
       {/* スマホファースト：PC でもスマホと同じ幅・同じメニューで表示する */}
       <div className="mx-auto flex h-14 w-full max-w-md items-center justify-between gap-x-4 px-4">
         <Link
